@@ -214,6 +214,7 @@ function wireRedo() {
 
 const auth = $('#auth');
 let students = [], done = {}, assigns = [], roles = [], recitations = [], liveClasses = [], attendance = [];
+let liveRoomTimer = null;
 let mode = 'T', sid = null, view = {p: 'home'}, user = null, role = 'teacher';
 const reportFilter = {q: '', lv: '', sort: 'pct'};
 const isTeacher = () => role === 'teacher';
@@ -238,6 +239,9 @@ function livePanel() {
     .sort((a, b) => liveStart(a) - liveStart(b))[0];
   if (!next) return '';
   return `<div class="card"><div class="row"><div class="grow"><b>🎥 الحصة القادمة: ${E(next.title)}</b><div class="m">${E(liveWhen(next))} · ${E(liveStatusLabel(next))}</div></div><button class="btn" id="glive">فتح الحصص</button></div></div>`;
+}
+function stopLiveRoomWatch() {
+  if (liveRoomTimer) { clearInterval(liveRoomTimer); liveRoomTimer = null; }
 }
 
 function toast(t) {
@@ -550,6 +554,7 @@ function go(v) { view = v; render(); window.scrollTo(0, 0); }
 function render() {
   // الطالب لا يصل إلى صفحات المعلّم حتى لو تغيّرت حالة الواجهة
   if (!isTeacher() && ['students', 'cur', 'tasks', 'reports', 'recitations'].includes(view.p)) view = {p: 'home'};
+  if (view.p !== 'liveRoom') stopLiveRoomWatch(); // لا تبقى غرفة الفيديو مفتوحة بعد الخروج/الانتهاء
   const toggle = isTeacher() ? '' : 'none';
   $('#bT').style.display = toggle;
   $('#bS').style.display = toggle;
@@ -1511,19 +1516,43 @@ function slive() {
 }
 
 function liveRoomView() {
+  stopLiveRoomWatch();
   const c = liveClasses.find(x => x.id === view.id);
   if (!c || !liveMine(c)) { app.innerHTML = `<div class="card">الحصة غير متاحة.</div>`; return; }
+  const back = () => go({p: 'live'});
+  // بعد انتهاء الحصة لا يُعرض موقع الفيديو إطلاقاً
+  if (['ended', 'cancelled'].includes(c.status)) {
+    app.innerHTML = `<div class="card"><h1 style="margin-top:0">انتهت الحصة</h1>
+      <div class="m">غرفة الفيديو غير متاحة بعد انتهاء الدرس.</div>
+      <div class="row" style="margin-top:14px"><button class="btn" id="lback">العودة للحصص</button></div></div>`;
+    $('#lback').onclick = back;
+    return;
+  }
   const link = `https://meet.jit.si/${encodeURIComponent(c.room_name)}`;
   app.innerHTML = `<div class="live-room"><h1>🎥 ${E(c.title)}</h1>
     <div class="row" style="margin-bottom:10px"><div class="grow m">${E(liveWhen(c))} · ${E(liveTargetNames(c))} · ${E(liveStatusLabel(c))}</div><button class="btn alt" id="lback">العودة للحصص</button>${isTeacher() ? '<button class="btn" id="lend">إنهاء الحصة</button>' : ''}</div>
     <div class="card"><iframe src="${E(link)}" allow="camera; microphone; fullscreen; display-capture; autoplay" referrerpolicy="no-referrer" title="غرفة الحصة"></iframe>
       <div class="row" style="margin-top:10px"><div class="grow m">إن لم تفتح الغرفة، <a href="${E(link)}" target="_blank" rel="noopener">افتحها في تبويب جديد</a>. يُنصح باستخدام سماعة ومايك.</div></div></div></div>`;
-  $('#lback').onclick = () => go({p: 'live'});
+  $('#lback').onclick = back;
   if ($('#lend')) $('#lend').onclick = async () => {
     if (!await setLiveStatus(c.id, 'ended')) return;
-    c.status = 'ended'; toast('انتهت الحصة'); go({p: 'live'});
+    c.status = 'ended'; toast('انتهت الحصة'); back();
   };
   if (!isTeacher()) markAttendance(c.id);
+  // إغلاق الغرفة تلقائياً لكل الحاضرين حين ينهي المعلّم الحصة أو تنقضي مدتها
+  liveRoomTimer = setInterval(async () => {
+    if (!sb || view.p !== 'liveRoom' || view.id !== c.id) { stopLiveRoomWatch(); return; }
+    const {data, error} = await sb.from('live_classes').select('status').eq('id', c.id).maybeSingle();
+    if (error) { console.error(error); return; }
+    const over = Date.now() > liveStart(c).getTime() + (c.duration_min || 45) * 60000 + 15 * 60000;
+    if (data && over && isTeacher() && data.status === 'live' && await setLiveStatus(c.id, 'ended')) data.status = 'ended';
+    if (!data || ['ended', 'cancelled'].includes(data.status)) {
+      if (c) c.status = data?.status || 'ended';
+      stopLiveRoomWatch();
+      toast(data ? 'انتهت الحصة، أُغلقت الغرفة' : 'الحصة غير متاحة');
+      back();
+    }
+  }, 5000);
 }
 function starsView() {
   const s = me();
