@@ -214,7 +214,7 @@ function wireRedo() {
 
 const auth = $('#auth');
 let students = [], done = {}, assigns = [], roles = [], recitations = [], liveClasses = [], attendance = [];
-let liveRoomTimer = null;
+let liveRoomTimer = null, liveApi = null, jitsiApiPromise = null, liveApiGen = 0;
 let mode = 'T', sid = null, view = {p: 'home'}, user = null, role = 'teacher';
 const reportFilter = {q: '', lv: '', sort: 'pct'};
 const isTeacher = () => role === 'teacher';
@@ -234,6 +234,36 @@ const liveWindow = c => {
   return now >= s - 15 * 60000 && now <= e + 15 * 60000;
 };
 const liveStatusLabel = c => ({scheduled: 'مجدولة', live: 'جارية الآن', ended: 'انتهت', cancelled: 'ملغاة'})[c.status] || c.status;
+
+/* إعدادات غرفة Jitsi: نُخفي شاشة الدخول للطلاب وأزرار الترويج/الدعوة،
+   ونترك للمعلّم شاشة الدخول لتسجيل الدخول كمُدير */
+const JITSI_DOMAIN = 'meet.jit.si';
+const JITSI_TOOLBAR = ['microphone', 'camera', 'desktop', 'chat', 'raisehand', 'tileview',
+  'fullscreen', 'hangup', 'settings', 'stats', 'shortcuts', 'participants-pane',
+  'videoquality', 'filmstrip', 'noisesuppression'];
+const jitsiConfig = teacher => ({
+  prejoinPageEnabled: !!teacher,
+  prejoinConfig: {enabled: !!teacher},
+  enableWelcomePage: false,
+  disableDeepLinking: true,
+  disableInviteFunctions: true,
+  hideConferenceSubject: true,
+  toolbarButtons: JITSI_TOOLBAR
+});
+const jitsiIface = () => ({
+  SHOW_JITSI_WATERMARK: false,
+  SHOW_WATERMARK_FOR_GUESTS: false,
+  SHOW_BRAND_WATERMARK: false,
+  SHOW_POWERED_BY: false,
+  MOBILE_APP_PROMO: false,
+  DISABLE_JOIN_LEAVE_NOTIFICATIONS: true
+});
+const jitsiHash = cfg => [
+  ...Object.entries(cfg).map(([k, v]) => `config.${k}=${encodeURIComponent(typeof v === 'object' ? JSON.stringify(v) : String(v))}`),
+  ...Object.entries(jitsiIface()).map(([k, v]) => `interfaceConfig.${k}=${encodeURIComponent(String(v))}`)
+].join('&');
+const jitsiLink = (room, teacher = true) =>
+  `https://${JITSI_DOMAIN}/${encodeURIComponent(room)}#${jitsiHash(jitsiConfig(teacher))}`;
 function livePanel() {
   const next = liveClasses.filter(c => liveMine(c) && !['ended', 'cancelled'].includes(c.status))
     .sort((a, b) => liveStart(a) - liveStart(b))[0];
@@ -241,7 +271,27 @@ function livePanel() {
   return `<div class="card"><div class="row"><div class="grow"><b>🎥 الحصة القادمة: ${E(next.title)}</b><div class="m">${E(liveWhen(next))} · ${E(liveStatusLabel(next))}</div></div><button class="btn" id="glive">فتح الحصص</button></div></div>`;
 }
 function stopLiveRoomWatch() {
+  liveApiGen++;
   if (liveRoomTimer) { clearInterval(liveRoomTimer); liveRoomTimer = null; }
+  if (liveApi) {
+    const api = liveApi; liveApi = null;
+    try { api.dispose(); } catch { /* تجاهل أخطاء الإغلاق */ }
+  }
+}
+function loadJitsiApi() {
+  if (globalThis.JitsiMeetExternalAPI) return Promise.resolve(globalThis.JitsiMeetExternalAPI);
+  if (jitsiApiPromise) return jitsiApiPromise;
+  jitsiApiPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `https://${JITSI_DOMAIN}/external_api.js`;
+    s.async = true;
+    s.onload = () => globalThis.JitsiMeetExternalAPI
+      ? resolve(globalThis.JitsiMeetExternalAPI)
+      : reject(new Error('واجهة Jitsi غير جاهزة'));
+    s.onerror = () => reject(new Error('تعذّر تحميل واجهة Jitsi'));
+    document.head.appendChild(s);
+  });
+  return jitsiApiPromise;
 }
 
 function toast(t) {
@@ -1339,7 +1389,7 @@ function tlive() {
   app.querySelectorAll('[data-llink]').forEach(b => b.onclick = async () => {
     const c = liveClasses.find(x => x.id === b.dataset.llink);
     if (!c) return;
-    const link = `https://meet.jit.si/${encodeURIComponent(c.room_name)}`;
+    const link = jitsiLink(c.room_name, true);
     try { await navigator.clipboard.writeText(link); toast('تم نسخ رابط الحصة'); }
     catch { prompt('رابط الحصة:', link); }
   });
@@ -1517,6 +1567,7 @@ function slive() {
 
 function liveRoomView() {
   stopLiveRoomWatch();
+  const gen = liveApiGen;
   const c = liveClasses.find(x => x.id === view.id);
   if (!c || !liveMine(c)) { app.innerHTML = `<div class="card">الحصة غير متاحة.</div>`; return; }
   const back = () => go({p: 'live'});
@@ -1528,28 +1579,76 @@ function liveRoomView() {
     $('#lback').onclick = back;
     return;
   }
-  const link = `https://meet.jit.si/${encodeURIComponent(c.room_name)}`;
+  const teacher = isTeacher();
+  const s = me();
+  const displayName = teacher
+    ? (user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'المعلّم')
+    : (s?.n || 'طالب');
+  const link = jitsiLink(c.room_name, teacher);
+  const brand = `<div class="jitsi-brand" aria-hidden="true"><img src="assets/manara-emblem-160.jpg" alt=""> منارة</div>`;
+  let finished = false;
   app.innerHTML = `<div class="live-room"><h1>🎥 ${E(c.title)}</h1>
-    <div class="row" style="margin-bottom:10px"><div class="grow m">${E(liveWhen(c))} · ${E(liveTargetNames(c))} · ${E(liveStatusLabel(c))}</div><button class="btn alt" id="lback">العودة للحصص</button>${isTeacher() ? '<button class="btn" id="lend">إنهاء الحصة</button>' : ''}</div>
-    <div class="card"><iframe src="${E(link)}" allow="camera; microphone; fullscreen; display-capture; autoplay" referrerpolicy="no-referrer" title="غرفة الحصة"></iframe>
-      <div class="row" style="margin-top:10px"><div class="grow m">إن لم تفتح الغرفة، <a href="${E(link)}" target="_blank" rel="noopener">افتحها في تبويب جديد</a>. يُنصح باستخدام سماعة ومايك.</div></div></div></div>`;
+    <div class="row" style="margin-bottom:10px"><div class="grow m">${E(liveWhen(c))} · ${E(liveTargetNames(c))} · ${E(liveStatusLabel(c))}</div><button class="btn alt" id="lback">العودة للحصص</button>${teacher ? '<button class="btn" id="lend">إنهاء الحصة</button>' : ''}</div>
+    <div class="card"><div id="jitsi-wrap" class="jitsi-wrap">${brand}<div id="jitsi-loading" class="jitsi-loading">جارٍ فتح غرفة الحصة…</div></div>
+      <div class="row" style="margin-top:10px"><div class="grow m">إن لم تفتح الغرفة، <button class="linkbtn" id="lretry">أعد المحاولة</button>. يُنصح باستخدام سماعة ومايك.</div></div></div></div>`;
   $('#lback').onclick = back;
+  $('#lretry').onclick = () => { stopLiveRoomWatch(); liveRoomView(); };
   if ($('#lend')) $('#lend').onclick = async () => {
     if (!await setLiveStatus(c.id, 'ended')) return;
     c.status = 'ended'; toast('انتهت الحصة'); back();
   };
-  if (!isTeacher()) markAttendance(c.id);
+  if (!teacher) markAttendance(c.id);
+
+  // يغلق الغرفة فور مغادرة المعلّم من زر Jitsi نفسه، فلا تظهر صفحة ما بعد الاجتماع
+  const finish = async byJitsi => {
+    if (finished || gen !== liveApiGen) return;
+    finished = true;
+    stopLiveRoomWatch(); // إزالة الإطار قبل أي انتظار شبكي
+    if (teacher && byJitsi) {
+      if (await setLiveStatus(c.id, 'ended')) c.status = 'ended';
+      toast('انتهت الحصة، أُغلقت الغرفة');
+    } else if (!teacher) {
+      toast('غادرت الغرفة');
+    }
+    back();
+  };
+  const fallback = () => {
+    if (gen !== liveApiGen || finished) return;
+    const wrap = $('#jitsi-wrap');
+    if (wrap) wrap.innerHTML = `<iframe src="${E(link)}" allow="camera; microphone; fullscreen; display-capture; autoplay" referrerpolicy="no-referrer" title="غرفة الحصة"></iframe>${brand}`;
+  };
+
+  loadJitsiApi().then(API => {
+    if (gen !== liveApiGen || finished) return;
+    const wrap = $('#jitsi-wrap');
+    if (!wrap) return;
+    liveApi = new API(JITSI_DOMAIN, {
+      roomName: c.room_name,
+      parentNode: wrap,
+      userInfo: {displayName: displayName},
+      configOverwrite: jitsiConfig(teacher),
+      interfaceConfigOverwrite: jitsiIface()
+    });
+    const load = $('#jitsi-loading'); if (load) load.remove();
+    liveApi.addEventListener('videoConferenceLeft', () => finish(true));
+    liveApi.addEventListener('readyToClose', () => finish(true));
+    liveApi.addEventListener('errorOccurred', e => {
+      console.error('Jitsi:', e);
+      const load = $('#jitsi-loading');
+      if (load) load.textContent = 'تعذّر الاتصال بالغرفة. استخدم «أعد المحاولة».';
+    });
+  }).catch(err => { console.error(err); fallback(); });
+
   // إغلاق الغرفة تلقائياً لكل الحاضرين حين ينهي المعلّم الحصة أو تنقضي مدتها
   liveRoomTimer = setInterval(async () => {
     if (!sb || view.p !== 'liveRoom' || view.id !== c.id) { stopLiveRoomWatch(); return; }
     const {data, error} = await sb.from('live_classes').select('status').eq('id', c.id).maybeSingle();
     if (error) { console.error(error); return; }
     const over = Date.now() > liveStart(c).getTime() + (c.duration_min || 45) * 60000 + 15 * 60000;
-    if (data && over && isTeacher() && data.status === 'live' && await setLiveStatus(c.id, 'ended')) data.status = 'ended';
+    if (data && over && teacher && data.status === 'live' && await setLiveStatus(c.id, 'ended')) data.status = 'ended';
     if (!data || ['ended', 'cancelled'].includes(data.status)) {
       if (c) c.status = data?.status || 'ended';
-      stopLiveRoomWatch();
-      toast(data ? 'انتهت الحصة، أُغلقت الغرفة' : 'الحصة غير متاحة');
+      if (!finished) { finished = true; toast(data ? 'انتهت الحصة، أُغلقت الغرفة' : 'الحصة غير متاحة'); }
       back();
     }
   }, 5000);
