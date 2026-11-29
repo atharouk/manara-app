@@ -213,10 +213,32 @@ function wireRedo() {
 }
 
 const auth = $('#auth');
-let students = [], done = {}, assigns = [], roles = [], recitations = [];
+let students = [], done = {}, assigns = [], roles = [], recitations = [], liveClasses = [], attendance = [];
 let mode = 'T', sid = null, view = {p: 'home'}, user = null, role = 'teacher';
 const reportFilter = {q: '', lv: '', sort: 'pct'};
 const isTeacher = () => role === 'teacher';
+
+/* ---------- الحصص المباشرة (تدريس عن بعد عبر Jitsi) ---------- */
+const uidPart = () => (globalThis.crypto?.randomUUID
+  ? crypto.randomUUID().replace(/-/g, '')
+  : String(Date.now()) + Math.random().toString(36).slice(2));
+const newRoom = () => 'manara-' + uidPart().slice(0, 10);
+const liveStart = c => new Date(c.starts_at);
+const liveWhen = c => liveStart(c).toLocaleString('ar-EG', {weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit'});
+const liveMine = c => isTeacher() || c.target === 'all' || c.target === sid;
+const liveTargetNames = c => c.target === 'all' ? 'كل الطلاب' : (students.find(s => s.id === c.target)?.n || c.target);
+const liveCount = id => attendance.filter(a => a.class_id === id).length;
+const liveWindow = c => {
+  const now = Date.now(), s = liveStart(c).getTime(), e = s + (c.duration_min || 45) * 60000;
+  return now >= s - 15 * 60000 && now <= e + 15 * 60000;
+};
+const liveStatusLabel = c => ({scheduled: 'مجدولة', live: 'جارية الآن', ended: 'انتهت', cancelled: 'ملغاة'})[c.status] || c.status;
+function livePanel() {
+  const next = liveClasses.filter(c => liveMine(c) && !['ended', 'cancelled'].includes(c.status))
+    .sort((a, b) => liveStart(a) - liveStart(b))[0];
+  if (!next) return '';
+  return `<div class="card"><div class="row"><div class="grow"><b>🎥 الحصة القادمة: ${E(next.title)}</b><div class="m">${E(liveWhen(next))} · ${E(liveStatusLabel(next))}</div></div><button class="btn" id="glive">فتح الحصص</button></div></div>`;
+}
 
 function toast(t) {
   const e = $('#toast');
@@ -315,20 +337,24 @@ function sparkleAt(el) {
 
 /* ---------- Supabase layer ---------- */
 async function loadData() {
-  const [{data: st, error: e1}, {data: cp, error: e2}, {data: as, error: e3}, {data: ro, error: e4}, {data: rc, error: e5}] = await Promise.all([
+  const [{data: st, error: e1}, {data: cp, error: e2}, {data: as, error: e3}, {data: ro, error: e4}, {data: rc, error: e5}, {data: lc, error: e6}, {data: at, error: e7}] = await Promise.all([
     sb.from('students').select('*').order('id'),
     sb.from('completions').select('*'),
     sb.from('assignments').select('*').order('created_at'),
     sb.from('user_roles').select('user_id, role, student_id, email'),
-    sb.from('recitations').select('*').order('created_at', {ascending: false})
+    sb.from('recitations').select('*').order('created_at', {ascending: false}),
+    sb.from('live_classes').select('*').order('starts_at'),
+    sb.from('live_attendance').select('*')
   ]);
-  if (e1 || e2 || e3 || e4 || e5) {
-    console.error(e1 || e2 || e3 || e4 || e5);
+  if (e1 || e2 || e3 || e4 || e5 || e6 || e7) {
+    console.error(e1 || e2 || e3 || e4 || e5 || e6 || e7);
     toast('تعذّر تحميل البيانات من Supabase');
   }
   students = (st || []).map(r => ({id: r.id, n: r.name, lv: r.level}));
   roles = ro || [];
   recitations = rc || [];
+  liveClasses = lc || [];
+  attendance = at || [];
   done = Object.fromEntries(students.map(s => [s.id, new Set()]));
   (cp || []).forEach(r => { if (done[r.student_id]) done[r.student_id].add(r.lesson_id); });
   assigns = (as || []).map(r => ({dbId: r.id, id: r.lesson_id, to: r.target, due: r.due || 'بلا موعد', date: r.due_date || null}));
@@ -382,6 +408,31 @@ async function removeStudent(id) {
 async function removeAssign(dbId) {
   const {error} = await sb.from('assignments').delete().eq('id', dbId);
   if (error) { console.error(error); toast('تعذّر حذف المهمة: ' + error.message); return false; }
+  return true;
+}
+
+async function persistLiveClass(c) {
+  const {data, error} = await sb.from('live_classes').insert(c).select().single();
+  if (error) { console.error(error); toast('تعذّر جدولة الحصة: ' + error.message); return null; }
+  return data;
+}
+async function setLiveStatus(id, status) {
+  const {error} = await sb.from('live_classes').update({status}).eq('id', id);
+  if (error) { console.error(error); toast('تعذّر تحديث حالة الحصة: ' + error.message); return false; }
+  return true;
+}
+async function removeLiveClass(id) {
+  const {error} = await sb.from('live_classes').delete().eq('id', id);
+  if (error) { console.error(error); toast('تعذّر حذف الحصة: ' + error.message); return false; }
+  return true;
+}
+async function markAttendance(classId) {
+  if (!isTeacher() && !sid) return false;
+  const {error} = await sb.from('live_attendance')
+    .upsert({class_id: classId, student_id: sid}, {onConflict: 'class_id,student_id'});
+  if (error) { console.error(error); toast('تعذّر تسجيل الحضور: ' + error.message); return false; }
+  if (!attendance.some(a => a.class_id === classId && a.student_id === sid))
+    attendance.push({class_id: classId, student_id: sid, joined_at: new Date().toISOString(), left_at: null});
   return true;
 }
 
@@ -465,7 +516,7 @@ if (supBtn) supBtn.onclick = async () => {
 };
 $('#out').onclick = async () => {
   await sb.auth.signOut();
-  students = []; done = {}; assigns = []; roles = []; recitations = [];
+  students = []; done = {}; assigns = []; roles = []; recitations = []; liveClasses = []; attendance = [];
   mode = 'T'; sid = null; view = {p: 'home'}; user = null; role = 'teacher';
   showAuth();
   $('#amsg').textContent = '';
@@ -511,16 +562,17 @@ function render() {
   if (view.p !== 'board' && $('#boardShell')?.classList.contains('board-fs')) setFakeFull(false);
   document.body.classList.toggle('board-focus', view.p === 'board');
   side();
-  ({home: () => mode === 'T' ? thome() : shome(), students: tstud, cur: tcur, tasks: ttasks, reports: treports, recitations: trec, quran, board: boardView, stars: starsView, sec: ssec, lesson})[view.p]();
+  ({home: () => mode === 'T' ? thome() : shome(), students: tstud, cur: tcur, tasks: ttasks, reports: treports, recitations: trec, live: () => isTeacher() ? tlive() : slive(), liveRoom: liveRoomView, quran, board: boardView, stars: starsView, sec: ssec, lesson})[view.p]();
 }
 function side() {
   const it = mode === 'T'
-    ? [['home', '🏠', 'الرئيسية'], ['students', '👥', 'الطلاب'], ['cur', '📚', 'المنهج'], ['tasks', '✅', 'المهام'], ['reports', '📊', 'التقارير'], ['recitations', '🎙️', 'التلاوات'], ['quran', '📖', 'القرآن'], ['board', '🖊️', 'السبورة']]
-    : [['home', '🏠', 'الرئيسية'], ['quran', '📖', 'القرآن'], ['board', '🖊️', 'السبورة'], ['stars', '🏆', 'إنجازاتي'], ...SECS.map(s => ['sec:' + s.id, s.icon, s.t])];
+    ? [['home', '🏠', 'الرئيسية'], ['students', '👥', 'الطلاب'], ['cur', '📚', 'المنهج'], ['tasks', '✅', 'المهام'], ['reports', '📊', 'التقارير'], ['recitations', '🎙️', 'التلاوات'], ['live', '🎥', 'الحصص المباشرة'], ['quran', '📖', 'القرآن'], ['board', '🖊️', 'السبورة']]
+    : [['home', '🏠', 'الرئيسية'], ['quran', '📖', 'القرآن'], ['live', '🎥', 'الحصص المباشرة'], ['board', '🖊️', 'السبورة'], ['stars', '🏆', 'إنجازاتي'], ...SECS.map(s => ['sec:' + s.id, s.icon, s.t])];
   const cur = view.p === 'sec' ? 'sec:' + view.sec : view.p;
   const near = nearTasks(mode === 'T' ? null : sid).length;
   const late = lateRecitations(mode === 'T' ? null : sid).length;
   const redo = redoRequests(mode === 'T' ? null : sid).length;
+  const liveSoon = liveClasses.filter(c => liveMine(c) && liveWindow(c) && !['ended', 'cancelled'].includes(c.status)).length;
   $('#side').innerHTML = `<div class="nv">` + it.map(([k, ic, t]) => {
     let bell = '';
     if (near && (k === 'home' || k === 'tasks')) bell += ` <span class="nav-bell"><span class="ic">🔔</span>${N(near)}</span>`;
@@ -528,6 +580,8 @@ function side() {
       bell += ` <span class="nav-bell late"><span class="ic">⏰</span>${N(late)}</span>`;
     if (redo && (k === 'home' || (mode === 'T' ? k === 'recitations' : (!isTeacher() && k === 'quran'))))
       bell += ` <span class="nav-bell retry"><span class="ic">🔁</span>${N(redo)}</span>`;
+    if (liveSoon && (k === 'home' || k === 'live'))
+      bell += ` <span class="nav-bell"><span class="ic">🎥</span>${N(liveSoon)}</span>`;
     return `<button data-k="${k}" class="${cur === k ? 'on' : ''}"><span><span class="nav-ic">${ic}</span>${t}</span>${bell}</button>`;
   }).join('') + `</div>`;
   $('#side').querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -1017,12 +1071,14 @@ function thome() {
     <div class="card stat c-bad"><i class="si">🔁</i><b>${N(redo.length)}</b><span>إعادات مطلوبة</span></div></div>` +
     (pending ? `<div class="card" style="border:2px solid var(--lamp)"><b>${N(pending)} تلاوة بانتظار المراجعة</b><p class="m" style="margin:4px 0 8px">استمع إليها واعتمدها أو اطلب إعادة التسجيل.</p><button class="btn lamp" id="gr">فتح التلاوات</button></div>` : '') +
     notifyPanel(soon, 'teacher') +
+    livePanel() +
     lateRecPanel(late) +
     redoPanel(redo) +
     (rd.length ? `<div class="card" style="border:2px solid var(--lamp)"><b>أنهوا معظم مستواهم</b>${rd.map(s => `<div class="row" style="margin-top:6px"><span class="grow">${E(s.n)} (${prog(s).pct}%)</span><button class="btn lamp" data-up="${s.id}">ترقية إلى ${LV[LV.indexOf(s.lv) + 1]}</button></div>`).join('')}</div>` : '') +
     (students.length ? `<div class="card"><p style="margin:0 0 10px">من «المنهج» تعاين الدروس وتسندها، ومن «الطلاب» ترى تقدم كل طالب.</p><button class="btn" id="g1">فتح المنهج</button></div>`
       : `<div class="card"><p style="margin:0 0 10px">لا يوجد طلاب بعد. يمكنك البدء بالبيانات التجريبية.</p><button class="btn" id="seed">تحميل بيانات تجريبية</button></div>`);
   if ($('#g1')) $('#g1').onclick = () => go({p: 'cur'});
+  if ($('#glive')) $('#glive').onclick = () => go({p: 'live'});
   if ($('#gr')) $('#gr').onclick = () => go({p: 'recitations'});
   if ($('#gn')) $('#gn').onclick = () => go({p: 'tasks'});
   if ($('#seed')) $('#seed').onclick = seedDemo;
@@ -1194,6 +1250,42 @@ function dueDlg(dbId) {
     d.close(); toast('تم تحديث الموعد'); render();
   };
 }
+
+function liveDlg() {
+  const d = $('#dlg');
+  d.innerHTML = `<h2 style="margin-top:0;color:var(--ink)">جدولة حصة مباشرة</h2>
+    <label>عنوان الحصة</label><input id="lt" type="text" placeholder="مثلاً: شرح الوحدة الأولى">
+    <label>الدرس المرتبط (اختياري)</label><select id="ll"><option value="">بدون درس محدد</option>${D.items.map(i => `<option value="${i.id}">${E(i.t)} (${i.lv})</option>`).join('')}</select>
+    <label>إلى</label><select id="lo"><option value="all">كل الطلاب</option>${students.map(s => `<option value="${s.id}">${E(s.n)} (${s.lv})</option>`).join('')}</select>
+    <label>التاريخ</label><input id="ld" type="date" value="${isoDay(new Date())}">
+    <label>الوقت</label><input id="lm" type="time" value="17:00">
+    <label>المدة بالدقائق</label><input id="lx" type="number" min="5" max="240" value="45">
+    <div class="row" style="margin-top:14px"><button class="btn" id="ok">جدولة</button><button class="btn alt" id="x">إلغاء</button></div>`;
+  d.showModal();
+  $('#x').onclick = () => d.close();
+  $('#ok').onclick = async () => {
+    const title = $('#lt').value.trim(), date = $('#ld').value, time = $('#lm').value;
+    if (!title || !date || !time) { toast('اكتب العنوان واختر التاريخ والوقت'); return; }
+    const starts = new Date(`${date}T${time}:00`);
+    if (Number.isNaN(starts.getTime())) { toast('التاريخ أو الوقت غير صالح'); return; }
+    const row = {
+      teacher: user.id,
+      title,
+      lesson_id: $('#ll').value || null,
+      target: $('#lo').value,
+      starts_at: starts.toISOString(),
+      duration_min: Math.min(240, Math.max(5, +$('#lx').value || 45)),
+      room_name: newRoom(),
+      status: 'scheduled'
+    };
+    const saved = await persistLiveClass(row);
+    if (!saved) return;
+    liveClasses.push(saved);
+    d.close();
+    toast('تم جدولة الحصة');
+    go({p: 'live'});
+  };
+}
 function ttasks() {
   app.innerHTML = `<h1>المهام</h1>` + notifyPanel(nearTasks()) + lateRecPanel(lateRecitations()) +
     (assigns.length ? assigns.map(a => {
@@ -1211,6 +1303,48 @@ function ttasks() {
   });
   app.querySelectorAll('[data-edue]').forEach(b => b.onclick = () => dueDlg(+b.dataset.edue));
   wireLate();
+}
+
+function tlive() {
+  const rows = [...liveClasses].sort((a, b) => liveStart(a) - liveStart(b));
+  app.innerHTML = `<h1>الحصص المباشرة</h1><div class="row" style="margin-bottom:10px"><div class="grow m">غرفة فيديو وصوت لكل حصة داخل منارة، وحضور الطلاب محفوظ في Supabase.</div><button class="btn" id="nlive">+ جدولة حصة</button></div>` +
+    (rows.length ? rows.map(c => {
+      const actions = [
+        c.status === 'scheduled' ? `<button class="btn" data-lstart="${c.id}">▶️ ابدأ الحصة</button>` : '',
+        c.status === 'live' ? `<button class="btn" data-lopen="${c.id}">🎥 دخول الغرفة</button><button class="btn alt" data-lend="${c.id}">إنهاء</button>` : '',
+        `<button class="btn alt" data-llink="${c.id}">🔗 نسخ الرابط</button>`,
+        `<button class="btn alt" data-ldel="${c.id}">🗑️ حذف</button>`
+      ].join('');
+      return `<div class="card task"><div class="grow"><b>${E(c.title)}</b><div class="m">${E(liveWhen(c))} · ${E(liveTargetNames(c))} · ${N(liveCount(c.id))} حضور</div>${c.lesson_id ? `<div class="m">الدرس: ${E(IT[c.lesson_id]?.t || c.lesson_id)}</div>` : ''}</div><span class="tag ${c.status === 'live' ? 'ok' : 'w'}">${E(liveStatusLabel(c))}</span><div class="row" style="gap:4px;flex-wrap:wrap">${actions}</div></div>`;
+    }).join('') : `<div class="card">لا توجد حصص مجدولة بعد. ابدأ بجدولة حصة جديدة.</div>`);
+  $('#nlive').onclick = () => liveDlg();
+  app.querySelectorAll('[data-lstart]').forEach(b => b.onclick = async () => {
+    const c = liveClasses.find(x => x.id === b.dataset.lstart);
+    if (!c || !await setLiveStatus(c.id, 'live')) return;
+    c.status = 'live';
+    toast('بدأت الحصة');
+    go({p: 'liveRoom', id: c.id});
+  });
+  app.querySelectorAll('[data-lopen]').forEach(b => b.onclick = () => go({p: 'liveRoom', id: b.dataset.lopen}));
+  app.querySelectorAll('[data-lend]').forEach(b => b.onclick = async () => {
+    const c = liveClasses.find(x => x.id === b.dataset.lend);
+    if (!c || !await setLiveStatus(c.id, 'ended')) return;
+    c.status = 'ended'; toast('انتهت الحصة'); render();
+  });
+  app.querySelectorAll('[data-llink]').forEach(b => b.onclick = async () => {
+    const c = liveClasses.find(x => x.id === b.dataset.llink);
+    if (!c) return;
+    const link = `https://meet.jit.si/${encodeURIComponent(c.room_name)}`;
+    try { await navigator.clipboard.writeText(link); toast('تم نسخ رابط الحصة'); }
+    catch { prompt('رابط الحصة:', link); }
+  });
+  app.querySelectorAll('[data-ldel]').forEach(b => b.onclick = async () => {
+    if (!confirm('حذف هذه الحصة وبيانات حضورها؟')) return;
+    if (!await removeLiveClass(b.dataset.ldel)) return;
+    liveClasses = liveClasses.filter(x => x.id !== b.dataset.ldel);
+    attendance = attendance.filter(a => a.class_id !== b.dataset.ldel);
+    toast('تم حذف الحصة'); render();
+  });
 }
 
 function reportData() {
@@ -1340,6 +1474,7 @@ function shome() {
     <div class="card stat c-warn"><i class="si">⏳</i><b>${N(recWait)}</b><span>بانتظار المراجعة</span></div>
     <div class="card stat c-bad"><i class="si">🔁</i><b>${N(recRev)}</b><span>تحتاج إعادة</span></div></div>
   ${notifyPanel(soon, 'student')}
+  ${livePanel()}
   ${lateRecPanel(lateRecitations(s.id), 'student')}
   ${redoPanel(redoRequests(s.id), 'student')}
   ${(quizRecs.length || quizDone.length) ? `<h2>اختبارات التلاوات</h2>` + quizRecs.map(r => `<div class="card task"><div class="grow"><b>${recWhere(r)}</b> <span class="tag w">📝 ${r.quiz_at ? `أعد ${N(r.quiz_correct)}/${N(r.quiz_total)}` : 'بانتظار الاختبار'}</span><div class="m">أُعتمدت التلاوة — أجب عن أسئلة قصيرة لتحديد إنجازك.</div></div><button class="btn" data-quiz="${r.id}">ابدأ الاختبار</button></div>`).join('') + (quizDone.length ? `<div class="card"><span class="tag ok">✅ أنهيت ${N(quizDone.length)} اختبار تلاوة</span></div>` : '') : ''}
@@ -1351,11 +1486,44 @@ function shome() {
     }).join('')}<button class="sub" data-q="1"><span class="em">📖</span><b>القرآن</b><div class="m">رواية حفص</div></button></div>`;
   app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => go({p: 'lesson', id: b.dataset.o, back: view}));
   if ($('#home-stars')) $('#home-stars').onclick = () => go({p: 'stars'});
+  if ($('#glive')) $('#glive').onclick = () => go({p: 'live'});
   app.querySelectorAll('[data-quiz]').forEach(b => b.onclick = () => quizDlg(+b.dataset.quiz));
   app.querySelectorAll('[data-rd]').forEach(b => b.onclick = () => deleteRecitation(+b.dataset.rd));
   wireLate(); wireRedo();
   app.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => go({p: 'sec', sec: b.dataset.sec}));
   app.querySelector('[data-q]').onclick = () => go({p: 'quran'});
+}
+
+function slive() {
+  const s = me();
+  if (!s) { app.innerHTML = `<div class="card">حسابك غير مرتبط بسجل طالب. تواصل مع المعلّم.</div>`; return; }
+  const rows = liveClasses.filter(liveMine).sort((a, b) => liveStart(a) - liveStart(b));
+  app.innerHTML = `<h1>الحصص المباشرة</h1>` +
+    (rows.length ? rows.map(c => {
+      const open = !['ended', 'cancelled'].includes(c.status) && liveWindow(c);
+      const attended = attendance.some(a => a.class_id === c.id && a.student_id === s.id);
+      return `<div class="card task"><div class="grow"><b>${E(c.title)}</b><div class="m">${E(liveWhen(c))} · ${E(liveTargetNames(c))}</div>${c.lesson_id ? `<div class="m">الدرس: ${E(IT[c.lesson_id]?.t || c.lesson_id)}</div>` : ''}</div><span class="tag ${c.status === 'live' ? 'ok' : 'w'}">${E(liveStatusLabel(c))}</span>${attended ? '<span class="tag ok">✅ حضرت</span>' : ''}${open ? `<button class="btn" data-ljoin="${c.id}">🎥 انضم</button>` : ''}</div>`;
+    }).join('') : `<div class="card">لا توجد حصص مجدولة لك الآن.</div>`);
+  app.querySelectorAll('[data-ljoin]').forEach(b => b.onclick = async () => {
+    if (!await markAttendance(b.dataset.ljoin)) return;
+    go({p: 'liveRoom', id: b.dataset.ljoin});
+  });
+}
+
+function liveRoomView() {
+  const c = liveClasses.find(x => x.id === view.id);
+  if (!c || !liveMine(c)) { app.innerHTML = `<div class="card">الحصة غير متاحة.</div>`; return; }
+  const link = `https://meet.jit.si/${encodeURIComponent(c.room_name)}`;
+  app.innerHTML = `<div class="live-room"><h1>🎥 ${E(c.title)}</h1>
+    <div class="row" style="margin-bottom:10px"><div class="grow m">${E(liveWhen(c))} · ${E(liveTargetNames(c))} · ${E(liveStatusLabel(c))}</div><button class="btn alt" id="lback">العودة للحصص</button>${isTeacher() ? '<button class="btn" id="lend">إنهاء الحصة</button>' : ''}</div>
+    <div class="card"><iframe src="${E(link)}" allow="camera; microphone; fullscreen; display-capture; autoplay" referrerpolicy="no-referrer" title="غرفة الحصة"></iframe>
+      <div class="row" style="margin-top:10px"><div class="grow m">إن لم تفتح الغرفة، <a href="${E(link)}" target="_blank" rel="noopener">افتحها في تبويب جديد</a>. يُنصح باستخدام سماعة ومايك.</div></div></div></div>`;
+  $('#lback').onclick = () => go({p: 'live'});
+  if ($('#lend')) $('#lend').onclick = async () => {
+    if (!await setLiveStatus(c.id, 'ended')) return;
+    c.status = 'ended'; toast('انتهت الحصة'); go({p: 'live'});
+  };
+  if (!isTeacher()) markAttendance(c.id);
 }
 function starsView() {
   const s = me();
