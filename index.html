@@ -186,11 +186,11 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:.9rem}select,i
 .auth[hidden]{display:none}
 .authcard{width:min(380px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.12)}
 .authcard h1{margin:0 0 6px}
-.auth-logo{display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 14px;text-align:center}
-.auth-banner{display:block;width:100%;height:auto;border-radius:14px;border:1px solid rgba(160,130,80,.3);box-shadow:0 8px 22px rgba(40,30,15,.18)}
-.auth-logo .logo-mark{width:78px;height:78px;box-shadow:inset 2px 3px 3px #fff,inset -3px -4px 9px rgba(92,63,12,.26),3px 6px 14px rgba(0,0,0,.22)}
-.auth-logo .logo-word{color:#123a78;font-size:2.1rem;text-shadow:1px 1px 0 #fff,2px 2px 0 #d7a63a,3px 3px 0 #8a5d12,5px 7px 12px rgba(0,0,0,.26)}
-.auth-logo .logo-sub{font-size:.82rem;color:var(--mute);margin-top:-4px}
+.auth-logo{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 0 16px;text-align:center}
+.auth-mark{width:160px;height:160px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 30% 24%,#fffdf6,#f1e6d1 58%,#d8c7a7);border:2px solid rgba(199,156,72,.55);box-shadow:0 12px 28px rgba(48,35,15,.24),inset 0 0 0 4px rgba(255,250,235,.72)}
+.auth-mark img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%}
+.auth-logo .logo-word{color:#123a78;font-size:2.7rem;line-height:1.25;text-shadow:1px 1px 0 #fff,2px 2px 0 #d7a63a,3px 3px 0 #8a5d12,5px 7px 12px rgba(0,0,0,.26)}
+.auth-logo .logo-sub{font-size:.9rem;color:var(--mute);margin-top:-2px}
 </style>
 </head>
 <body>
@@ -267,7 +267,9 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:.9rem}select,i
 <div id="auth" class="auth" hidden>
   <div class="card authcard">
     <div class="auth-logo" aria-label="منارة">
-      <img class="auth-banner" src="assets/manara-logo-3d.jpg" alt="شعار منارة: كتاب مفتوح ومنارة داخل إطار ذهبي">
+      <span class="auth-mark" aria-hidden="true"><img src="assets/manara-emblem-320.jpg" alt=""></span>
+      <span class="logo-word">مَنَارَة</span>
+      <span class="logo-sub">مِنَصَّةٌ تَعْلِيمِيَّةٌ رَقْمِيَّةٌ</span>
     </div>
     <p class="m">دخول المعلّم لإدارة الطلاب والمهام وحفظ التقدّم سحابياً.</p>
     <label for="em">البريد الإلكتروني</label>
