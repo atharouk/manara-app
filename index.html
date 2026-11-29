@@ -21,12 +21,11 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 header{background:var(--deep);color:var(--on);padding:12px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .brand{font-weight:700;font-size:1.3rem;display:flex;align-items:center;gap:10px;margin-inline-end:auto}
 .logo{display:inline-flex;align-items:center;gap:10px}
-.logo-mark{position:relative;width:42px;height:42px;flex:0 0 auto;display:grid;place-items:center;background:linear-gradient(145deg,#f8d98a,var(--lamp) 55%,#c98a16);clip-path:polygon(50% 0,86% 14%,100% 50%,86% 86%,50% 100%,14% 86%,0 50%,14% 14%);filter:drop-shadow(0 0 8px rgba(242,177,52,.45))}
-.logo-mark::before{content:"";position:absolute;inset:4px;background:var(--deep);clip-path:polygon(50% 0,86% 14%,100% 50%,86% 86%,50% 100%,14% 86%,0 50%,14% 14%)}
-.logo-mark::after{content:"";position:absolute;inset:9px;border:1px solid rgba(242,177,52,.45);border-radius:50%;z-index:0}
-.logo-emblem{position:relative;z-index:1;width:66%;height:66%;color:var(--lamp);filter:drop-shadow(0 0 5px rgba(242,177,52,.5))}
-.logo-word{display:inline-flex;align-items:center;gap:9px;font-family:"Amiri Quran","Noto Naskh Arabic",serif;font-size:1.7rem;font-weight:600;line-height:1.2;color:var(--on)}
-.logo-word::before,.logo-word::after{content:"";width:7px;height:7px;flex:0 0 auto;background:var(--lamp);transform:rotate(45deg);box-shadow:0 0 7px rgba(242,177,52,.45)}
+.logo-copy{display:flex;flex-direction:column;gap:1px;line-height:1.05}
+.logo-mark{width:44px;height:44px;flex:0 0 auto;display:grid;place-items:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+.logo-emblem{width:100%;height:100%;display:block}
+.logo-word{font-family:"Amiri Quran","Noto Naskh Arabic",serif;font-size:1.55rem;font-weight:700;line-height:1.1;color:#f7ead0;text-shadow:0 1px 0 #fff4d6,0 2px 0 #9c7521,0 4px 8px rgba(0,0,0,.35)}
+.logo-sub{font-size:.62rem;color:rgba(247,234,208,.82)}
 .chip{border:1px solid rgba(234,246,244,.35);background:transparent;color:inherit;border-radius:999px;padding:6px 14px;font-size:.9rem}
 .chip.on{background:var(--lamp);color:#2b1d00;border-color:var(--lamp);font-weight:600}
 header select{background:var(--deep);border:1px solid rgba(234,246,244,.35);border-radius:999px;padding:5px 12px}
@@ -186,25 +185,52 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:.9rem}select,i
 .auth[hidden]{display:none}
 .authcard{width:min(380px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.12)}
 .authcard h1{margin:0 0 6px}
-.auth-logo{display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 14px}
-.auth-logo .logo-mark{width:66px;height:66px}
-.auth-logo .logo-emblem{width:44px;height:44px}
-.auth-logo .logo-word{color:var(--ink);font-size:2.2rem}
-.auth-logo .logo-word::before,.auth-logo .logo-word::after{width:9px;height:9px}
-.auth-logo .logo-sub{font-size:.8rem;color:var(--mute)}
+.auth-logo{display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 14px;text-align:center}
+.auth-logo .logo-mark{width:72px;height:72px}
+.auth-logo .logo-word{color:#123a78;font-size:2.1rem;text-shadow:0 1px 0 #fff,0 2px 0 #b98a2e,0 4px 7px rgba(0,0,0,.18)}
+.auth-logo .logo-sub{font-size:.82rem;color:var(--mute);margin-top:-4px}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true"><symbol id="manara-emblem" viewBox="0 0 32 32">
-  <g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linejoin="round">
-    <path d="M16 2.6 19.2 8.3 25.4 6.6 23.7 12.8 29.4 16 23.7 19.2 25.4 25.4 19.2 23.7 16 29.4 12.8 23.7 6.6 25.4 8.3 19.2 2.6 16 8.3 12.8 6.6 6.6 12.8 8.3z"/>
-    <circle cx="16" cy="16" r="5.8"/>
-    <path d="M16 11.4c1.8 1.9 2.7 3.3 2.7 4.7 0 1.6-1.2 2.7-2.7 2.7s-2.7-1.1-2.7-2.7c0-1.4.9-2.8 2.7-4.7z" fill="currentColor" stroke="none"/>
-    <path d="M16 18.8v3.1"/>
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+<defs>
+  <linearGradient id="mGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#e3a72b"/><stop offset="1" stop-color="#a86b10"/></linearGradient>
+  <linearGradient id="mRay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset="1" stop-color="#d98716"/></linearGradient>
+  <linearGradient id="mBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b2f73"/><stop offset=".5" stop-color="#1f7fd1"/><stop offset="1" stop-color="#7fe3ff"/></linearGradient>
+  <linearGradient id="mPage" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaf7ff"/><stop offset="1" stop-color="#74b9e8"/></linearGradient>
+  <radialGradient id="mInner"><stop offset="0" stop-color="#12538f"/><stop offset="1" stop-color="#072b57"/></radialGradient>
+</defs>
+<symbol id="manara-emblem" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="24" fill="url(#mInner)" stroke="url(#mGold)" stroke-width="3.5"/>
+  <g fill="url(#mRay)" opacity=".82">
+    <path d="M32 8 L34.5 24 L29.5 24 Z"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(30 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(60 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(90 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(120 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(150 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(180 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(210 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(240 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(270 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(300 32 32)"/>
+    <path d="M32 8 L34.5 24 L29.5 24 Z" transform="rotate(330 32 32)"/>
   </g>
-  <g fill="currentColor"><circle cx="16" cy="4.2" r=".65"/><circle cx="27.8" cy="16" r=".65"/><circle cx="16" cy="27.8" r=".65"/><circle cx="4.2" cy="16" r=".65"/></g>
+  <circle cx="32" cy="32" r="18" fill="none" stroke="url(#mGold)" stroke-width="1" opacity=".7"/>
+  <path d="M25 14 L32 7 L39 14 Z" fill="url(#mGold)"/>
+  <rect x="27" y="14" width="10" height="8" rx="1.5" fill="url(#mGold)"/>
+  <circle cx="32" cy="18" r="3.2" fill="#fff0b4"/>
+  <path d="M32 18 L45 15 M32 18 L45 21 M19 15 L32 18 M19 21 L32 18" stroke="#ffe6a0" stroke-width=".8" opacity=".85"/>
+  <path d="M29 22 L35 22 L38 44 L26 44 Z" fill="url(#mBlue)" stroke="#d9a12a" stroke-width=".8"/>
+  <path d="M28.4 29 H35.6 M27.6 37 H36.4" stroke="url(#mGold)" stroke-width="1.3"/>
+  <rect x="30.5" y="38" width="3" height="6" rx="1" fill="#8ee8ff" opacity=".9"/>
+  <path d="M24 44 H40 L42 48 H22 Z" fill="url(#mGold)"/>
+  <path d="M7 47 Q18 43 31 47 L31 56 Q18 52 7 56 Z" fill="url(#mPage)" stroke="#d9a12a" stroke-width=".8"/>
+  <path d="M57 47 Q46 43 33 47 L33 56 Q46 52 57 56 Z" fill="url(#mPage)" stroke="#d9a12a" stroke-width=".8"/>
+  <path d="M32 47 V56" stroke="#a86b10" stroke-width="1"/>
+  <path d="M12 49 Q21 47 28 50 M12 52 Q21 50 28 53 M36 50 Q43 47 52 49 M36 53 Q43 50 52 52" stroke="#2b73b8" stroke-width=".7" fill="none" opacity=".8"/>
 </symbol></svg>
-<header><div class="brand" aria-label="منارة"><span class="logo"><span class="logo-mark" aria-hidden="true"><svg class="logo-emblem"><use href="#manara-emblem"/></svg></span><span class="logo-word">منارة</span></span></div>
+<header><div class="brand" aria-label="منارة"><span class="logo"><span class="logo-mark" aria-hidden="true"><svg class="logo-emblem"><use href="#manara-emblem"/></svg></span><span class="logo-copy"><span class="logo-word">مَنَارَة</span><span class="logo-sub">مِنَصَّةٌ تَعْلِيمِيَّةٌ رَقْمِيَّةٌ</span></span></span></div>
 <button class="chip" id="bT">عرض المعلم</button><button class="chip" id="bS">عرض الطالب</button><button class="chip" id="theme" aria-label="تبديل الوضع الليلي والنهاري" title="الوضع الليلي/النهاري">🌙</button><button class="chip" id="out">خروج</button><select id="st" aria-label="الطالب"></select></header>
 <div class="demo">نسخة تجريبية سحابية: التبديل بين العرضين للمعاينة فقط، والتقدّم يُحفظ في Supabase. كل المحتوى مسودات تحتاج مراجعة مختص.</div>
 <div class="shell"><aside id="side" aria-label="القائمة"></aside><main id="app"></main></div>
@@ -215,8 +241,8 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:.9rem}select,i
   <div class="card authcard">
     <div class="auth-logo" aria-label="منارة">
       <span class="logo-mark" aria-hidden="true"><svg class="logo-emblem"><use href="#manara-emblem"/></svg></span>
-      <span class="logo-word">منارة</span>
-      <span class="logo-sub">نورُ العلمِ وهدايتُه</span>
+      <span class="logo-word">مَنَارَة</span>
+      <span class="logo-sub">مِنَصَّةٌ تَعْلِيمِيَّةٌ رَقْمِيَّةٌ</span>
     </div>
     <p class="m">دخول المعلّم لإدارة الطلاب والمهام وحفظ التقدّم سحابياً.</p>
     <label for="em">البريد الإلكتروني</label>
