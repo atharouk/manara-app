@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>منارة — الشعار</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#d8c9b4}
+  body{display:grid;place-items:center;min-height:100vh}
+  .poster{
+    position:relative;width:1600px;height:900px;overflow:hidden;
+    background:
+      radial-gradient(1000px 680px at 18% 8%, rgba(255,255,255,.96), rgba(255,255,255,0) 62%),
+      radial-gradient(900px 700px at 88% 78%, rgba(219,197,164,.5), rgba(219,197,164,0) 66%),
+      linear-gradient(128deg,#fbf6ec 0%,#f3e9d9 42%,#e7d8c3 72%,#d9c6ac 100%);
+    isolation:isolate;
+  }
+  .poster::after{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:8;
+    box-shadow:inset 0 0 190px rgba(86,63,34,.24), inset 0 0 50px rgba(255,255,255,.5);
+  }
+  .wall-noise{position:absolute;inset:0;width:100%;height:100%;z-index:1;opacity:.42;mix-blend-mode:multiply;pointer-events:none}
+  .lightwash{
+    position:absolute;z-index:2;left:-140px;top:-190px;width:980px;height:820px;
+    background:radial-gradient(closest-side,rgba(255,255,255,.9),rgba(255,255,255,0) 70%);
+    transform:rotate(-12deg);filter:blur(12px);pointer-events:none;
+  }
+  .stage{position:relative;z-index:4;display:flex;flex-direction:column;align-items:center;width:100%;height:100%;padding-top:18px}
+  .emblem{
+    width:560px;height:560px;flex:0 0 auto;
+    filter:drop-shadow(18px 30px 24px rgba(66,46,20,.34)) drop-shadow(2px 3px 2px rgba(255,255,255,.55));
+  }
+  .word{
+    margin-top:8px;position:relative;z-index:5;
+    font-family:"Noto Naskh Arabic","Amiri",serif;font-weight:700;font-size:132px;line-height:1.28;
+    color:#123a78;text-align:center;direction:rtl;
+    -webkit-text-stroke:.5px #d8a43a;
+    text-shadow:
+      0 1px 0 #6f9bd2,
+      0 2px 0 #517fba,
+      0 3px 0 #3b69a4,
+      0 4px 0 #2a568f,
+      0 5px 0 #1c4478,
+      0 6px 0 #12335f,
+      0 7px 0 #0a2549,
+      0 13px 20px rgba(50,36,17,.34);
+  }
+  .sub{
+    margin-top:2px;position:relative;z-index:5;
+    font-family:"Noto Naskh Arabic","Amiri",serif;font-weight:400;font-size:46px;line-height:1.55;
+    color:#1b3e72;text-align:center;direction:rtl;
+    text-shadow:0 1px 0 rgba(255,255,255,.9),0 2px 0 #a9bdd8,0 6px 10px rgba(44,31,14,.22);
+  }
+
+</style>
+</head>
+<body>
+<div class="poster" id="poster">
+  <svg class="wall-noise" aria-hidden="true">
+    <filter id="plaster">
+      <feTurbulence type="fractalNoise" baseFrequency=".78" numOctaves="4" seed="9" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#plaster)"/>
+  </svg>
+  <div class="lightwash"></div>
+
+  <div class="stage">
+    <svg class="emblem" viewBox="0 0 800 800" role="img" aria-label="شعار منارة: كتاب مفتوح ومنارة داخل إطار ذهبي">
+      <defs>
+        <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff8d6"/>
+          <stop offset=".14" stop-color="#f7dc8a"/>
+          <stop offset=".36" stop-color="#d99d27"/>
+          <stop offset=".55" stop-color="#a96b0d"/>
+          <stop offset=".74" stop-color="#e7b747"/>
+          <stop offset=".9" stop-color="#fff0b2"/>
+          <stop offset="1" stop-color="#7d4905"/>
+        </linearGradient>
+        <linearGradient id="goldRing" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff9dc"/>
+          <stop offset=".18" stop-color="#f2cf75"/>
+          <stop offset=".44" stop-color="#c58a1c"/>
+          <stop offset=".64" stop-color="#8a5307"/>
+          <stop offset=".82" stop-color="#e2ad3d"/>
+          <stop offset="1" stop-color="#f9e6a6"/>
+        </linearGradient>
+        <linearGradient id="goldDark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#d99d27"/>
+          <stop offset="1" stop-color="#6d3d04"/>
+        </linearGradient>
+        <radialGradient id="inner" cx="38%" cy="28%" r="78%">
+          <stop offset="0" stop-color="#245b96"/>
+          <stop offset=".42" stop-color="#0f3768"/>
+          <stop offset=".78" stop-color="#082347"/>
+          <stop offset="1" stop-color="#04142b"/>
+        </radialGradient>
+        <radialGradient id="sun" cx="50%" cy="42%" r="62%">
+          <stop offset="0" stop-color="#fff7cf"/>
+          <stop offset=".3" stop-color="#f9d477"/>
+          <stop offset=".62" stop-color="#e79d2c"/>
+          <stop offset=".86" stop-color="#c46a11"/>
+          <stop offset="1" stop-color="#8f4307"/>
+        </radialGradient>
+        <linearGradient id="rayA" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stop-color="#b75a09"/>
+          <stop offset=".48" stop-color="#efac32"/>
+          <stop offset="1" stop-color="#fff1b5"/>
+        </linearGradient>
+        <linearGradient id="rayB" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stop-color="#d88416"/>
+          <stop offset=".55" stop-color="#f6c45a"/>
+          <stop offset="1" stop-color="#fff8d8"/>
+        </linearGradient>
+        <linearGradient id="blue" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#05224a"/>
+          <stop offset=".18" stop-color="#0c3a72"/>
+          <stop offset=".4" stop-color="#2c8bd2"/>
+          <stop offset=".55" stop-color="#9beeff"/>
+          <stop offset=".7" stop-color="#39a6e6"/>
+          <stop offset=".88" stop-color="#0d3d79"/>
+          <stop offset="1" stop-color="#041a38"/>
+        </linearGradient>
+        <linearGradient id="blueDark" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#0a2e61"/>
+          <stop offset=".48" stop-color="#12559b"/>
+          <stop offset="1" stop-color="#061d3d"/>
+        </linearGradient>
+        <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f4fcff"/>
+          <stop offset=".38" stop-color="#d7f3ff"/>
+          <stop offset=".7" stop-color="#8ed5f4"/>
+          <stop offset="1" stop-color="#4b9ed1"/>
+        </linearGradient>
+        <linearGradient id="cover" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2c86c9"/>
+          <stop offset=".4" stop-color="#14558f"/>
+          <stop offset=".72" stop-color="#0a3261"/>
+          <stop offset="1" stop-color="#041b39"/>
+        </linearGradient>
+        <radialGradient id="lantern" cx="50%" cy="45%" r="58%">
+          <stop offset="0" stop-color="#fffdf0"/>
+          <stop offset=".3" stop-color="#ffe6a3"/>
+          <stop offset=".66" stop-color="#ffb43e"/>
+          <stop offset="1" stop-color="#d66a09"/>
+        </radialGradient>
+        <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#ffe6a3" stop-opacity=".95"/>
+          <stop offset=".35" stop-color="#ffc25a" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#ff9b21" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="blur18" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="18"/></filter>
+        <filter id="blur8" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8"/></filter>
+        <filter id="softShadow" x="-30%" y="-30%" width="160%" height="170%">
+          <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#3b270f" flood-opacity=".38"/>
+        </filter>
+        <filter id="bookShadow" x="-30%" y="-30%" width="160%" height="180%">
+          <feDropShadow dx="0" dy="20" stdDeviation="13" flood-color="#2a1b09" flood-opacity=".4"/>
+        </filter>
+        <filter id="texture" x="-20%" y="-20%" width="140%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n"/>
+          <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+          <feComponentTransfer in="g" result="a"><feFuncA type="linear" slope=".16"/></feComponentTransfer>
+          <feComposite in="a" in2="SourceGraphic" operator="in" result="t"/>
+          <feBlend in="SourceGraphic" in2="t" mode="multiply"/>
+        </filter>
+      </defs>
+
+      <!-- الهالة والظل -->
+      <circle cx="400" cy="400" r="342" fill="none" stroke="#4a2b06" stroke-width="52" opacity=".25" filter="url(#blur8)" transform="translate(0 12)"/>
+
+      <!-- الإطار الذهبي -->
+      <circle cx="400" cy="400" r="330" fill="none" stroke="url(#goldRing)" stroke-width="42" filter="url(#softShadow)"/>
+      <circle cx="400" cy="400" r="352" fill="none" stroke="#fff6cf" stroke-width="2.6" opacity=".85"/>
+      <circle cx="400" cy="400" r="307" fill="none" stroke="#5b3404" stroke-width="2.4" opacity=".65"/>
+
+      <!-- القرص الداخلي -->
+      <circle cx="400" cy="400" r="306" fill="url(#inner)"/>
+
+      <!-- أشعة الشمس المعدنية -->
+      <g transform="translate(400 400)">
+        <circle r="304" fill="url(#sun)" opacity=".95"/>
+        <g opacity=".9">
+          <g fill="url(#rayA)">
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(0)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(30)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(60)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(90)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(120)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(150)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(180)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(210)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(240)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(270)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(300)"/>
+            <path d="M0 0 L-13 -300 L13 -300 Z" transform="rotate(330)"/>
+          </g>
+          <g fill="url(#rayB)" opacity=".8">
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(15)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(45)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(75)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(105)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(135)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(165)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(195)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(225)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(255)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(285)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(315)"/>
+            <path d="M0 0 L-8 -300 L8 -300 Z" transform="rotate(345)"/>
+          </g>
+        </g>
+        <circle r="286" fill="none" stroke="#ffe9a2" stroke-width="2" opacity=".38"/>
+        <circle r="292" fill="none" stroke="#7d4707" stroke-width="3" opacity=".3"/>
+      </g>
+
+      <!-- توهج الفنار -->
+      <circle cx="400" cy="208" r="170" fill="url(#halo)" filter="url(#blur18)"/>
+      <path d="M400 210 L242 138 L242 282 Z" fill="#ffd88a" opacity=".12" filter="url(#blur8)"/>
+      <path d="M400 210 L558 138 L558 282 Z" fill="#ffd88a" opacity=".12" filter="url(#blur8)"/>
+
+      <!-- المنارة -->
+      <g filter="url(#softShadow)">
+        <!-- القاعدة -->
+        <path d="M330 526 L470 526 L482 558 L318 558 Z" fill="url(#gold)" stroke="#6d3d04" stroke-width="3"/>
+        <path d="M334 532 L466 532" stroke="#fff6cf" stroke-width="3" opacity=".8"/>
+
+        <!-- جسم المنارة -->
+        <path d="M366 250 L434 250 L458 536 L342 536 Z" fill="url(#blue)" stroke="#b97912" stroke-width="4"/>
+        <path d="M434 250 L458 536 L438 536 L421 250 Z" fill="#031a38" opacity=".32"/>
+        <path d="M366 250 L371 536 L342 536 Z" fill="#d8fbff" opacity=".14"/>
+
+        <!-- أشرطة ذهبية -->
+        <path d="M361 330 L439 330 L442 348 L358 348 Z" fill="url(#gold)" stroke="#6d3d04" stroke-width="2"/>
+        <path d="M355 430 L445 430 L448 448 L352 448 Z" fill="url(#gold)" stroke="#6d3d04" stroke-width="2"/>
+        <path d="M349 518 L451 518 L454 536 L346 536 Z" fill="url(#gold)" stroke="#6d3d04" stroke-width="2"/>
+
+        <!-- نوافذ -->
+        <g>
+          <rect x="374" y="354" width="52" height="58" rx="9" fill="url(#gold)" stroke="#6d3d04" stroke-width="3"/>
+          <rect x="382" y="362" width="36" height="42" rx="6" fill="#a9f1ff"/>
+          <rect x="382" y="362" width="36" height="42" rx="6" fill="url(#lantern)" opacity=".38"/>
+          <path d="M400 363 V404" stroke="#fff9dc" stroke-width="2" opacity=".8"/>
+          <path d="M383 383 H417" stroke="#fff9dc" stroke-width="2" opacity=".7"/>
+        </g>
+        <g>
+          <rect x="368" y="454" width="64" height="50" rx="8" fill="url(#gold)" stroke="#6d3d04" stroke-width="3"/>
+          <rect x="377" y="461" width="46" height="36" rx="5" fill="#9feaff"/>
+          <rect x="377" y="461" width="46" height="36" rx="5" fill="url(#lantern)" opacity=".36"/>
+          <path d="M400 462 V497" stroke="#fff9dc" stroke-width="2" opacity=".8"/>
+        </g>
+
+        <!-- الباب -->
+        <path d="M379 536 L379 499 Q400 478 421 499 L421 536 Z" fill="url(#gold)" stroke="#6d3d04" stroke-width="3"/>
+        <path d="M387 536 L387 505 Q400 492 413 505 L413 536 Z" fill="#082b57"/>
+        <path d="M387 536 L387 505 Q400 492 413 505" fill="none" stroke="#fff2bd" stroke-width="2" opacity=".55"/>
+
+        <!-- غرفة الفنار -->
+        <path d="M344 250 L456 250 L448 264 L352 264 Z" fill="url(#gold)" stroke="#6d3d04" stroke-width="3"/>
+        <rect x="354" y="192" width="92" height="60" rx="7" fill="url(#lantern)" stroke="#b97912" stroke-width="5"/>
+        <rect x="362" y="200" width="76" height="44" rx="4" fill="#fff3bf" opacity=".72"/>
+        <g stroke="#8a5307" stroke-width="3.4" opacity=".9">
+          <path d="M370 196 V248"/><path d="M386 196 V248"/><path d="M402 196 V248"/><path d="M418 196 V248"/><path d="M434 196 V248"/>
+        </g>
+        <path d="M350 192 H450" stroke="#fff6cf" stroke-width="3" opacity=".9"/>
+        <path d="M350 252 H450" stroke="#fff6cf" stroke-width="2" opacity=".7"/>
+
+        <!-- سقف مخروطي ذهبي -->
+        <path d="M344 192 L400 148 L456 192 Z" fill="url(#gold)" stroke="#6d3d04" stroke-width="3.5"/>
+        <path d="M360 184 L400 157 L440 184" fill="none" stroke="#fff6cf" stroke-width="2.4" opacity=".85"/>
+        <circle cx="400" cy="144" r="8" fill="url(#gold)" stroke="#6d3d04" stroke-width="2"/>
+      </g>
+
+      <!-- الكتاب المفتوح -->
+      <g filter="url(#bookShadow)">
+        <!-- الغلاف الخلفي -->
+        <g transform="translate(0 26)" opacity=".75">
+          <path d="M400 520 C320 480 228 480 126 520 L126 646 C228 606 320 616 400 668 Z" fill="#03172f" stroke="#8d5708" stroke-width="4"/>
+          <path d="M400 520 C480 480 572 480 674 520 L674 646 C572 606 480 616 400 668 Z" fill="#03172f" stroke="#8d5708" stroke-width="4"/>
+        </g>
+        <!-- حافة الصفحات -->
+        <g transform="translate(0 14)">
+          <path d="M400 520 C320 480 228 480 126 520 L126 646 C228 606 320 616 400 668 Z" fill="#7fc8ea" stroke="#c38a1e" stroke-width="4"/>
+          <path d="M400 520 C480 480 572 480 674 520 L674 646 C572 606 480 616 400 668 Z" fill="#7fc8ea" stroke="#c38a1e" stroke-width="4"/>
+        </g>
+        <!-- الغلاف الأمامي -->
+        <path d="M400 520 C320 480 228 480 126 520 L126 646 C228 606 320 616 400 668 Z" fill="url(#cover)" stroke="url(#gold)" stroke-width="5"/>
+        <path d="M400 520 C480 480 572 480 674 520 L674 646 C572 606 480 616 400 668 Z" fill="url(#cover)" stroke="url(#gold)" stroke-width="5"/>
+        <!-- الصفحات العلوية -->
+        <path d="M400 534 C326 498 240 498 146 534 L146 626 C240 590 326 600 400 648 Z" fill="url(#page)" stroke="#d9a12a" stroke-width="3"/>
+        <path d="M400 534 C474 498 560 498 654 534 L654 626 C560 590 474 600 400 648 Z" fill="url(#page)" stroke="#d9a12a" stroke-width="3"/>
+        <!-- خطوط الصفحات -->
+        <g fill="none" stroke="#2b73b8" stroke-width="2.2" opacity=".55">
+          <path d="M158 552 C240 526 320 532 390 562"/>
+          <path d="M158 574 C240 548 320 554 390 584"/>
+          <path d="M158 596 C240 570 320 576 390 606"/>
+          <path d="M642 552 C560 526 480 532 410 562"/>
+          <path d="M642 574 C560 548 480 554 410 584"/>
+          <path d="M642 596 C560 570 480 576 410 606"/>
+        </g>
+        <g fill="none" stroke="#fff" stroke-width="2" opacity=".8">
+          <path d="M152 544 C240 516 326 524 398 554"/>
+          <path d="M648 544 C560 516 474 524 402 554"/>
+        </g>
+        <!-- كعب الكتاب -->
+        <path d="M392 520 L408 520 L408 668 L392 668 Z" fill="url(#gold)" stroke="#6d3d04" stroke-width="2"/>
+        <path d="M396 526 L404 526 L404 662 L396 662 Z" fill="#fff2bd" opacity=".45"/>
+      </g>
+
+      <!-- لمعات نهائية -->
+      <path d="M104 330 A306 306 0 0 1 264 118" fill="none" stroke="#fff8dc" stroke-width="3" opacity=".5" stroke-linecap="round"/>
+      <path d="M690 460 A306 306 0 0 1 560 660" fill="none" stroke="#5b3404" stroke-width="3" opacity=".28" stroke-linecap="round"/>
+      <circle cx="214" cy="206" r="5" fill="#fff8dc" opacity=".8"/>
+      <circle cx="596" cy="174" r="4" fill="#fff8dc" opacity=".55"/>
+    </svg>
+
+    <div class="word">مَنَارَة</div>
+    <div class="sub">مِنَصَّةٌ تَعْلِيمِيَّةٌ رَقْمِيَّةٌ</div>
+  </div>
+</div>
+</body>
+</html>
