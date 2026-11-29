@@ -22,8 +22,8 @@ header{background:var(--deep);color:var(--on);padding:12px 20px;display:flex;ali
 .brand{font-weight:700;font-size:1.3rem;display:flex;align-items:center;gap:10px;margin-inline-end:auto}
 .logo{display:inline-flex;align-items:center;gap:10px}
 .logo-copy{display:flex;flex-direction:column;gap:1px;line-height:1.05}
-.logo-mark{width:46px;height:46px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;background:repeating-linear-gradient(45deg,rgba(120,95,50,.035) 0 1px,transparent 1px 3px),radial-gradient(circle at 30% 24%,#fffdf6,#f1e6d1 58%,#d8c7a7);box-shadow:inset 1px 2px 2px #fff,inset -2px -3px 6px rgba(92,63,12,.3),2px 4px 8px rgba(0,0,0,.4)}
-.logo-emblem{width:94%;height:94%;display:block;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.38))}
+.logo-mark{width:46px;height:46px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:repeating-linear-gradient(45deg,rgba(120,95,50,.035) 0 1px,transparent 1px 3px),radial-gradient(circle at 30% 24%,#fffdf6,#f1e6d1 58%,#d8c7a7);box-shadow:inset 1px 2px 2px #fff,inset -2px -3px 6px rgba(92,63,12,.3),2px 4px 8px rgba(0,0,0,.4)}
+.logo-emblem{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.3))}
 .logo-word{font-family:"Amiri Quran","Noto Naskh Arabic",serif;font-size:1.55rem;font-weight:700;line-height:1.1;color:#f7ead0;text-shadow:1px 1px 0 #fff8e3,2px 2px 0 #d7a63a,3px 3px 0 #8a5d12,5px 6px 10px rgba(0,0,0,.45)}
 .logo-sub{font-size:.62rem;color:rgba(247,234,208,.82)}
 .chip{border:1px solid rgba(234,246,244,.35);background:transparent;color:inherit;border-radius:999px;padding:6px 14px;font-size:.9rem}
@@ -187,6 +187,7 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:.9rem}select,i
 .authcard{width:min(380px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.12)}
 .authcard h1{margin:0 0 6px}
 .auth-logo{display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 14px;text-align:center}
+.auth-banner{display:block;width:100%;height:auto;border-radius:14px;border:1px solid rgba(160,130,80,.3);box-shadow:0 8px 22px rgba(40,30,15,.18)}
 .auth-logo .logo-mark{width:78px;height:78px;box-shadow:inset 2px 3px 3px #fff,inset -3px -4px 9px rgba(92,63,12,.26),3px 6px 14px rgba(0,0,0,.22)}
 .auth-logo .logo-word{color:#123a78;font-size:2.1rem;text-shadow:1px 1px 0 #fff,2px 2px 0 #d7a63a,3px 3px 0 #8a5d12,5px 7px 12px rgba(0,0,0,.26)}
 .auth-logo .logo-sub{font-size:.82rem;color:var(--mute);margin-top:-4px}
@@ -256,7 +257,7 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:.9rem}select,i
   <path d="M32 47 V56" stroke="#a86b10" stroke-width="1"/>
   <path d="M12 49 Q21 47 28 50 M12 52 Q21 50 28 53 M36 50 Q43 47 52 49 M36 53 Q43 50 52 52" stroke="#2b73b8" stroke-width=".7" fill="none" opacity=".85"/>
 </symbol></svg>
-<header><div class="brand" aria-label="منارة"><span class="logo"><span class="logo-mark" aria-hidden="true"><svg class="logo-emblem"><use href="#manara-emblem"/></svg></span><span class="logo-copy"><span class="logo-word">مَنَارَة</span><span class="logo-sub">مِنَصَّةٌ تَعْلِيمِيَّةٌ رَقْمِيَّةٌ</span></span></span></div>
+<header><div class="brand" aria-label="منارة"><span class="logo"><span class="logo-mark" aria-hidden="true"><img class="logo-emblem" src="assets/manara-emblem-160.jpg" alt=""></span><span class="logo-copy"><span class="logo-word">مَنَارَة</span><span class="logo-sub">مِنَصَّةٌ تَعْلِيمِيَّةٌ رَقْمِيَّةٌ</span></span></span></div>
 <button class="chip" id="bT">عرض المعلم</button><button class="chip" id="bS">عرض الطالب</button><button class="chip" id="theme" aria-label="تبديل الوضع الليلي والنهاري" title="الوضع الليلي/النهاري">🌙</button><button class="chip" id="out">خروج</button><select id="st" aria-label="الطالب"></select></header>
 <div class="demo">نسخة تجريبية سحابية: التبديل بين العرضين للمعاينة فقط، والتقدّم يُحفظ في Supabase. كل المحتوى مسودات تحتاج مراجعة مختص.</div>
 <div class="shell"><aside id="side" aria-label="القائمة"></aside><main id="app"></main></div>
@@ -266,9 +267,7 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:.9rem}select,i
 <div id="auth" class="auth" hidden>
   <div class="card authcard">
     <div class="auth-logo" aria-label="منارة">
-      <span class="logo-mark" aria-hidden="true"><svg class="logo-emblem"><use href="#manara-emblem"/></svg></span>
-      <span class="logo-word">مَنَارَة</span>
-      <span class="logo-sub">مِنَصَّةٌ تَعْلِيمِيَّةٌ رَقْمِيَّةٌ</span>
+      <img class="auth-banner" src="assets/manara-logo-3d.jpg" alt="شعار منارة: كتاب مفتوح ومنارة داخل إطار ذهبي">
     </div>
     <p class="m">دخول المعلّم لإدارة الطلاب والمهام وحفظ التقدّم سحابياً.</p>
     <label for="em">البريد الإلكتروني</label>
