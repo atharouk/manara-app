@@ -1,4 +1,4 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 import { D } from './data.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
@@ -48,7 +48,9 @@ const LESSON_AYAHS = (() => {
 const $ = s => document.querySelector(s),
       app = $('#app'),
       N = n => (+n).toLocaleString('ar-EG');
-const E = s => String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+const E = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const safeGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* التخزين متوقف */ } };
 const sh = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ---------- مواعيد المهام وإشعارات الاستحقاق ---------- */
@@ -60,6 +62,7 @@ const parseDay = s => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return null;
   const [y, m, d] = s.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
   return Number.isNaN(dt.getTime()) ? null : dt;
 };
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -105,7 +108,7 @@ function notifyPanel(list, mode = 'plain') {
       ? `<button class="btn alt mini" data-o="${a.id}">ابدأ</button>`
       : mode === 'teacher' && a === list[0]
         ? `<button class="btn alt mini" id="gn">عرض المهام</button>` : '';
-    return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${E(IT[a.id].t)}</b><div class="m">${E(info.label)} · ${N(left)} متبقٍ</div></div>${dueTag(a)}${action}</div>`;
+    return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${E(IT[a.id]?.t || a.id)}</b><div class="m">${E(info.label)} · ${N(left)} متبقٍ</div></div>${dueTag(a)}${action}</div>`;
   }).join('');
   return `<div class="card notif"><div class="row"><b>🔔 مهام قريبة الاستحقاق</b><span class="grow"></span><span class="tag w">${N(list.length)}</span></div>${rows}</div>`;
 }
@@ -206,7 +209,7 @@ function wireRedo() {
   });
   app.querySelectorAll('[data-redo]').forEach(b => b.onclick = () => {
     const r = recitations.find(x => x.id === +b.dataset.redo);
-    if (!r) return;
+    if (!r || !D.q[r.surah - 1]) return;
     if (view.p !== 'quran' || view.n !== r.surah) go({p: 'quran', n: r.surah});
     reciteDlg(r.surah, r.scope === 'surah' ? 1 : r.ayah, D.q[r.surah - 1]?.name || '', r.scope);
   });
@@ -215,6 +218,7 @@ function wireRedo() {
 const auth = $('#auth');
 let students = [], done = {}, assigns = [], roles = [], recitations = [], liveClasses = [], attendance = [];
 let liveRoomTimer = null, liveApi = null, jitsiApiPromise = null, liveApiGen = 0;
+let quranAudio = null, sessionGen = 0;
 let mode = 'T', sid = null, view = {p: 'home'}, user = null, role = 'teacher';
 const reportFilter = {q: '', lv: '', sort: 'pct'};
 const isTeacher = () => role === 'teacher';
@@ -226,7 +230,7 @@ const uidPart = () => (globalThis.crypto?.randomUUID
 const newRoom = () => 'manara-' + uidPart().slice(0, 10);
 const liveStart = c => new Date(c.starts_at);
 const liveWhen = c => liveStart(c).toLocaleString('ar-EG', {weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit'});
-const liveMine = c => isTeacher() || c.target === 'all' || c.target === sid;
+const liveMine = c => (mode === 'T' && isTeacher()) || c.target === 'all' || c.target === sid;
 const liveTargetNames = c => c.target === 'all' ? 'كل الطلاب' : (students.find(s => s.id === c.target)?.n || c.target);
 const liveCount = id => attendance.filter(a => a.class_id === id).length;
 const liveWindow = c => {
@@ -281,15 +285,19 @@ function stopLiveRoomWatch() {
 function loadJitsiApi() {
   if (globalThis.JitsiMeetExternalAPI) return Promise.resolve(globalThis.JitsiMeetExternalAPI);
   if (jitsiApiPromise) return jitsiApiPromise;
+  const s = document.createElement('script');
+  s.src = `https://${JITSI_DOMAIN}/external_api.js`;
+  s.async = true;
   jitsiApiPromise = new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = `https://${JITSI_DOMAIN}/external_api.js`;
-    s.async = true;
     s.onload = () => globalThis.JitsiMeetExternalAPI
       ? resolve(globalThis.JitsiMeetExternalAPI)
       : reject(new Error('واجهة Jitsi غير جاهزة'));
     s.onerror = () => reject(new Error('تعذّر تحميل واجهة Jitsi'));
     document.head.appendChild(s);
+  }).catch(err => {
+    s.remove();
+    jitsiApiPromise = null; // السماح بإعادة المحاولة بعد فشل تحميل مؤقت
+    throw err;
   });
   return jitsiApiPromise;
 }
@@ -316,7 +324,7 @@ const SOUND_NOTES = {
   spark: [[880, .07], [1175, .09]]
 };
 let celebrateTimer = null, audioCtx = null;
-let soundOn = localStorage.getItem('manara.sound') !== 'off';
+let soundOn = safeGet('manara.sound') !== 'off';
 function tone(freq, at, dur, type, vol) {
   if (!audioCtx) return;
   const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -412,12 +420,12 @@ async function loadData() {
   done = Object.fromEntries(students.map(s => [s.id, new Set()]));
   (cp || []).forEach(r => { if (done[r.student_id]) done[r.student_id].add(r.lesson_id); });
   assigns = (as || []).map(r => ({dbId: r.id, id: r.lesson_id, to: r.target, due: r.due || 'بلا موعد', date: r.due_date || null}));
-  // الطالب لا يستطيع تبديل الهوية: حسابه مرتبط بسجل طالب واحد
+  // الطالب لا يستطيع تبديل الهوية: حسابه مرتبط بسجل طالب واحد. إن لم يُربط أو حُذف سجله لا ننتحل هوية طالب آخر.
   if (!isTeacher()) {
     const mine = roles.find(r => r.user_id === user?.id && r.role === 'student');
-    if (mine?.student_id) sid = mine.student_id;
+    sid = mine?.student_id && students.find(s => s.id === mine.student_id) ? mine.student_id : null;
   }
-  if (!students.find(s => s.id === sid)) sid = students[0]?.id || null;
+  if (!students.find(s => s.id === sid)) sid = isTeacher() ? (students[0]?.id || null) : null;
 }
 
 async function persistCompletion(lessonId) {
@@ -481,7 +489,8 @@ async function removeLiveClass(id) {
   return true;
 }
 async function markAttendance(classId) {
-  if (!isTeacher() && !sid) return false;
+  // معاينة المعلّم لوضع الطالب للعرض فقط، لا تُسجّل حضوراً حقيقياً.
+  if ((isTeacher() && mode !== 'T') || !sid) return false;
   const {error} = await sb.from('live_attendance')
     .upsert({class_id: classId, student_id: sid}, {onConflict: 'class_id,student_id'});
   if (error) { console.error(error); toast('تعذّر تسجيل الحضور: ' + error.message); return false; }
@@ -528,52 +537,76 @@ async function seedDemo() {
 }
 
 /* ---------- Auth ---------- */
+function setBackgroundInert(on) {
+  document.querySelectorAll('header, .demo, .shell, #cheer').forEach(el => {
+    el.inert = on;
+    if (on) el.setAttribute('aria-hidden', 'true');
+    else el.removeAttribute('aria-hidden');
+  });
+}
 function showAuth(msg) {
+  setBackgroundInert(true);
   auth.hidden = false;
   if (msg) $('#amsg').textContent = msg;
+  $('#em')?.focus();
+}
+function resetSessionState() {
+  sessionGen++;
+  stopLiveRoomWatch();
+  if (quranAudio) { quranAudio.pause(); quranAudio.removeAttribute('src'); quranAudio.load(); quranAudio = null; }
+  if (boardSaveTimer) { clearTimeout(boardSaveTimer); boardSaveTimer = null; }
+  clearTimeout(celebrateTimer); clearTimeout(toast.t);
+  students = []; done = {}; assigns = []; roles = []; recitations = []; liveClasses = []; attendance = [];
+  mode = 'T'; sid = null; view = {p: 'home'}; user = null; role = 'teacher';
+  app.innerHTML = ''; $('#side').innerHTML = '';
 }
 async function startApp(u) {
+  const gen = ++sessionGen;
   user = u;
   const {data: r, error} = await sb.from('user_roles')
     .select('role, student_id').eq('user_id', u.id).maybeSingle();
-  if (error) { showAuth('تعذّر قراءة دور الحساب: ' + error.message); return; }
-  if (!r) { showAuth('حسابك غير مرتبط بدور. تواصل مع المعلّم.'); return; }
+  if (gen !== sessionGen || !sb) return; // تسجيل خروج أثناء التحميل
+  if (error) { user = null; showAuth('تعذّر قراءة دور الحساب: ' + error.message); return; }
+  if (!r) { user = null; showAuth('حسابك غير مرتبط بدور. تواصل مع المعلّم.'); return; }
   role = r.role;
   mode = isTeacher() ? 'T' : 'S';
   view = {p: 'home'};
+  setBackgroundInert(false);
   auth.hidden = true;
   await loadData();
+  if (gen !== sessionGen || !sb) return;
   render();
 }
 async function boot() {
-  if (!sb) { showAuth('يرجى تعبئة SUPABASE_URL و SUPABASE_ANON_KEY في config.js أولاً.'); return; }
-  const {data: {session}} = await sb.auth.getSession();
-  if (session) await startApp(session.user);
-  else showAuth();
+  if (!sb) {
+    $('#sin').disabled = true; $('#out').disabled = true;
+    showAuth('يرجى تعبئة SUPABASE_URL و SUPABASE_ANON_KEY في config.js أولاً.');
+    return;
+  }
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') { resetSessionState(); showAuth(); $('#amsg').textContent = ''; return; }
+    if (['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED'].includes(event)) {
+      if (session?.user) {
+        if (!user || user.id !== session.user.id || !auth.hidden) startApp(session.user);
+      } else if (event === 'INITIAL_SESSION') showAuth();
+    }
+  });
 }
 
-$('#sin').onclick = async () => {
+$('#authform').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!sb) { showAuth('يرجى تعبئة إعدادات Supabase أولاً.'); return; }
   const email = $('#em').value.trim(), password = $('#pw').value;
-  const {data, error} = await sb.auth.signInWithPassword({email, password});
+  $('#sin').disabled = true;
+  const {error} = await sb.auth.signInWithPassword({email, password});
+  $('#sin').disabled = false;
   if (error) { $('#amsg').textContent = error.message; return; }
   $('#amsg').textContent = '';
-  await startApp(data.user);
-};
-const supBtn = $('#sup');
-if (supBtn) supBtn.onclick = async () => {
-  const email = $('#em').value.trim(), password = $('#pw').value;
-  const {data, error} = await sb.auth.signUp({email, password});
-  if (error) { $('#amsg').textContent = error.message; return; }
-  $('#amsg').textContent = data.session
-    ? 'تم إنشاء الحساب. أهلاً بك!'
-    : 'تم إنشاء الحساب. تحقق من بريدك الإلكتروني ثم سجّل الدخول.';
-};
+});
 $('#out').onclick = async () => {
+  if (!sb) return;
   await sb.auth.signOut();
-  students = []; done = {}; assigns = []; roles = []; recitations = []; liveClasses = []; attendance = [];
-  mode = 'T'; sid = null; view = {p: 'home'}; user = null; role = 'teacher';
-  showAuth();
-  $('#amsg').textContent = '';
+  resetSessionState(); showAuth(); $('#amsg').textContent = '';
 };
 
 /* ---------- Core navigation ---------- */
@@ -600,11 +633,34 @@ function starsOf(id) {
   const next = STAR_BADGES.find(b => total < b.at) || null;
   return {lessons, recs, quizzes, total, badge, next};
 }
-function go(v) { view = v; render(); window.scrollTo(0, 0); }
+function go(v) {
+  view = v; render(); window.scrollTo(0, 0);
+  const h = $('#app h1');
+  if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
+}
 function render() {
   // الطالب لا يصل إلى صفحات المعلّم حتى لو تغيّرت حالة الواجهة
   if (!isTeacher() && ['students', 'cur', 'tasks', 'reports', 'recitations'].includes(view.p)) view = {p: 'home'};
   if (view.p !== 'liveRoom') stopLiveRoomWatch(); // لا تبقى غرفة الفيديو مفتوحة بعد الخروج/الانتهاء
+  if (view.p !== 'quran' && quranAudio) {
+    quranAudio.pause(); quranAudio.removeAttribute('src'); quranAudio.load(); quranAudio = null;
+  }
+  // حساب الطالب غير المربوط لا ينتحل هوية أي طالب آخر.
+  if (!isTeacher() && !sid) {
+    $('#bT').style.display = 'none'; $('#bS').style.display = 'none'; $('#st').style.display = 'none';
+    $('#cheer').classList.remove('on');
+    document.body.classList.remove('board-focus');
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+    }
+    $('#side').innerHTML = '';
+    app.innerHTML = `<div class="card"><h1 style="margin-top:0">الحساب غير مرتبط بطالب</h1>
+      <div class="m">تواصل مع المعلّم لربط حسابك بسجل طالب، أو سجّل الخروج وجرّب حساباً آخر.</div>
+      <div class="row" style="margin-top:14px"><button class="btn" id="uout">خروج</button></div></div>`;
+    $('#uout').onclick = () => $('#out').click();
+    return;
+  }
   const toggle = isTeacher() ? '' : 'none';
   $('#bT').style.display = toggle;
   $('#bS').style.display = toggle;
@@ -614,10 +670,16 @@ function render() {
   $('#st').innerHTML = students.map(s => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${E(s.n)}</option>`).join('');
   // المعلّم يرى أزرار التشجيع في كل الصفحات، والطالب داخل الدرس فقط.
   $('#cheer').classList.toggle('on', isTeacher() || view.p === 'lesson');
-  if (view.p !== 'board' && $('#boardShell')?.classList.contains('board-fs')) setFakeFull(false);
+  if (view.p !== 'board') {
+    if ($('#boardShell')?.classList.contains('board-fs')) setFakeFull(false);
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+    }
+  }
   document.body.classList.toggle('board-focus', view.p === 'board');
   side();
-  ({home: () => mode === 'T' ? thome() : shome(), students: tstud, cur: tcur, tasks: ttasks, reports: treports, recitations: trec, live: () => isTeacher() ? tlive() : slive(), liveRoom: liveRoomView, quran, board: boardView, stars: starsView, sec: ssec, lesson})[view.p]();
+  ({home: () => mode === 'T' ? thome() : shome(), students: tstud, cur: tcur, tasks: ttasks, reports: treports, recitations: trec, live: () => mode === 'T' && isTeacher() ? tlive() : slive(), liveRoom: liveRoomView, quran, board: boardView, stars: starsView, sec: ssec, lesson})[view.p]();
 }
 function side() {
   const it = mode === 'T'
@@ -637,7 +699,7 @@ function side() {
       bell += ` <span class="nav-bell retry"><span class="ic">🔁</span>${N(redo)}</span>`;
     if (liveSoon && (k === 'home' || k === 'live'))
       bell += ` <span class="nav-bell"><span class="ic">🎥</span>${N(liveSoon)}</span>`;
-    return `<button data-k="${k}" class="${cur === k ? 'on' : ''}"><span><span class="nav-ic">${ic}</span>${t}</span>${bell}</button>`;
+    return `<button data-k="${k}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''}><span><span class="nav-ic">${ic}</span>${t}</span>${bell}</button>`;
   }).join('') + `</div>`;
   $('#side').querySelectorAll('button').forEach(b => b.onclick = () => {
     const k = b.dataset.k;
@@ -656,7 +718,7 @@ function isDark() {
   return t ? t === 'dark' : systemDark();
 }
 function applyTheme() {
-  const saved = localStorage.getItem('manara.theme');
+  const saved = safeGet('manara.theme');
   if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
   const dark = isDark();
   themeBtn.textContent = dark ? '☀️' : '🌙';
@@ -666,11 +728,11 @@ function applyTheme() {
 }
 applyTheme();
 themeBtn.onclick = () => {
-  localStorage.setItem('manara.theme', isDark() ? 'light' : 'dark');
+  safeSet('manara.theme', isDark() ? 'light' : 'dark');
   applyTheme();
 };
 matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', () => {
-  if (!localStorage.getItem('manara.theme')) applyTheme();
+  if (!safeGet('manara.theme')) applyTheme();
 });
 $('#ch-star').onclick = () => celebrate('star');
 $('#ch-party').onclick = () => celebrate('party');
@@ -678,7 +740,7 @@ $('#ch-lantern').onclick = () => celebrate('lantern');
 updateSoundBtn();
 $('#ch-mute').onclick = () => {
   soundOn = !soundOn;
-  localStorage.setItem('manara.sound', soundOn ? 'on' : 'off');
+  safeSet('manara.sound', soundOn ? 'on' : 'off');
   updateSoundBtn();
   if (soundOn) cheerSound('star');
 };
@@ -686,7 +748,7 @@ $('#ch-mute').onclick = () => {
 /* ---------- Smart board ---------- */
 const BOARD_COLORS = ['#12292e', '#b4442f', '#1c8a86', '#17745a', '#d97706', '#7c3aed', '#2563eb', '#ffffff'];
 let board = null, boardLoadToken = 0, boardSaveTimer = null;
-let boardCompact = localStorage.getItem('manara.board.compact') !== 'off';
+let boardCompact = safeGet('manara.board.compact') !== 'off';
 const boardIsFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement ||
   document.querySelector('#boardShell')?.classList.contains('board-fs'));
 function syncFullBtn() {
@@ -738,7 +800,7 @@ function boardPack(data) {
 function boardSave() {
   const data = {strokes: board.strokes.slice(-400), color: board.color,
     width: board.width, tool: board.tool, grid: board.grid};
-  try { localStorage.setItem(board.key, JSON.stringify(data)); } catch (e) {}
+  try { safeSet(board.key, JSON.stringify(data)); } catch (e) {}
   const saveEl = $('#bsave');
   if (board.owner && sb) {
     const owner = board.owner;
@@ -903,7 +965,7 @@ async function boardView() {
     // localStorage يبقى نسخة احتياطية، ويُرفع إلى Supabase عند أول تعديل.
     const legacy = [key, owner ? 'manara.board.' + owner : ''].filter(Boolean);
     for (const k of legacy) {
-      try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (v) { data = v; break; } } catch (e) {}
+      try { const v = JSON.parse(safeGet(k) || 'null'); if (v) { data = v; break; } } catch (e) {}
     }
   }
   if (token !== boardLoadToken || view.p !== 'board') return;
@@ -946,7 +1008,7 @@ function wireBoard() {
   if ($('#bback')) $('#bback').onclick = () => go({p: 'home'});
   if ($('#bcompact')) $('#bcompact').onclick = () => {
     boardCompact = !boardCompact;
-    try { localStorage.setItem('manara.board.compact', boardCompact ? 'on' : 'off'); } catch (e) {}
+    try { safeSet('manara.board.compact', boardCompact ? 'on' : 'off'); } catch (e) {}
     $('.board-tools').classList.toggle('compact', boardCompact);
     const b = $('#bcompact');
     b.innerHTML = boardCompact ? '🔼 <span class="tlbl">توسيع</span>' : '🔽 <span class="tlbl">تصغير</span>';
@@ -1131,7 +1193,7 @@ function thome() {
     redoPanel(redo) +
     (rd.length ? `<div class="card" style="border:2px solid var(--lamp)"><b>أنهوا معظم مستواهم</b>${rd.map(s => `<div class="row" style="margin-top:6px"><span class="grow">${E(s.n)} (${prog(s).pct}%)</span><button class="btn lamp" data-up="${s.id}">ترقية إلى ${LV[LV.indexOf(s.lv) + 1]}</button></div>`).join('')}</div>` : '') +
     (students.length ? `<div class="card"><p style="margin:0 0 10px">من «المنهج» تعاين الدروس وتسندها، ومن «الطلاب» ترى تقدم كل طالب.</p><button class="btn" id="g1">فتح المنهج</button></div>`
-      : `<div class="card"><p style="margin:0 0 10px">لا يوجد طلاب بعد. يمكنك البدء بالبيانات التجريبية.</p><button class="btn" id="seed">تحميل بيانات تجريبية</button></div>`);
+      : `<div class="card"><p style="margin:0">لا يوجد طلاب بعد. أضف طالباً جديداً من الزر أعلاه، أو شغّل بيانات تجريبية في بيئة منفصلة فقط.</p></div>`);
   if ($('#g1')) $('#g1').onclick = () => go({p: 'cur'});
   if ($('#glive')) $('#glive').onclick = () => go({p: 'live'});
   if ($('#gr')) $('#gr').onclick = () => go({p: 'recitations'});
@@ -1267,7 +1329,7 @@ function tcur() {
 }
 function assign(id) {
   const d = $('#dlg');
-  d.innerHTML = `<h2 style="margin-top:0;color:var(--ink)">إسناد: ${E(IT[id].t)}</h2><label>إلى</label><select id="to"><option value="all">كل الطلاب</option>${students.map(s => `<option value="${s.id}">${E(s.n)} (${s.lv})</option>`).join('')}</select>` +
+  d.innerHTML = `<h2 style="margin-top:0;color:var(--ink)">إسناد: ${E(IT[id]?.t || id)}</h2><label>إلى</label><select id="to"><option value="all">كل الطلاب</option>${students.map(s => `<option value="${s.id}">${E(s.n)} (${s.lv})</option>`).join('')}</select>` +
     `<label>التاريخ (للتذكير التلقائي)</label><input id="dd" type="date">` +
     `<label>نص الموعد (اختياري، يقبل اسماً مثل الخميس)</label><input id="due" type="text" placeholder="مثلاً: الخميس"><div class="row" style="margin-top:14px"><button class="btn" id="ok">إسناد</button><button class="btn alt" id="x">إلغاء</button></div>`;
   d.showModal();
@@ -1291,7 +1353,7 @@ function dueDlg(dbId) {
   if (!a) return;
   const current = dueDateOf(a);
   const d = $('#dlg');
-  d.innerHTML = `<h2 style="margin-top:0;color:var(--ink)">تعديل موعد: ${E(IT[a.id].t)}</h2><label>التاريخ</label><input id="ed" type="date" value="${current ? isoDay(current) : ''}">` +
+  d.innerHTML = `<h2 style="margin-top:0;color:var(--ink)">تعديل موعد: ${E(IT[a.id]?.t || a.id)}</h2><label>التاريخ</label><input id="ed" type="date" value="${current ? isoDay(current) : ''}">` +
     `<label>نص الموعد (اختياري)</label><input id="et" type="text" value="${E(a.due === 'بلا موعد' ? '' : a.due)}" placeholder="مثلاً: الخميس"><div class="row" style="margin-top:14px"><button class="btn" id="ok">حفظ</button><button class="btn alt" id="x">إلغاء</button></div>`;
   d.showModal();
   $('#x').onclick = () => d.close();
@@ -1346,7 +1408,7 @@ function ttasks() {
     (assigns.length ? assigns.map(a => {
       const t = tgt(a), n = t.filter(s => done[s.id].has(a.id)).length, info = dueInfo(a);
       const label = info.days === null ? E(a.due) : E(info.label) + (a.due && a.due !== DAYS[parseDay(a.date)?.getDay()] && info.label.indexOf(a.due) < 0 ? ` (${E(a.due)})` : '');
-      return `<div class="card it"><div class="grow"><b>${E(IT[a.id].t)}</b><div class="m">إلى: ${a.to === 'all' ? 'كل الطلاب' : E(t[0]?.n || '—')} · الموعد: ${label}</div></div>${dueTag(a)}<span class="tag">${N(n)} / ${N(t.length)} سلّموا</span><button class="btn alt" data-edue="${a.dbId}">تعديل الموعد</button><button class="btn alt" data-del="${a.dbId}">حذف</button></div>`;
+      return `<div class="card it"><div class="grow"><b>${E(IT[a.id]?.t || a.id)}</b><div class="m">إلى: ${a.to === 'all' ? 'كل الطلاب' : E(t[0]?.n || '—')} · الموعد: ${label}</div></div>${dueTag(a)}<span class="tag">${N(n)} / ${N(t.length)} سلّموا</span><button class="btn alt" data-edue="${a.dbId}">تعديل الموعد</button><button class="btn alt" data-del="${a.dbId}">حذف</button></div>`;
     }).join('') : `<div class="card">لا توجد مهام بعد.</div>`);
   app.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('حذف هذه المهمة؟')) return;
@@ -1405,8 +1467,9 @@ function tlive() {
 function reportData() {
   const subs = SECS.map(x => {
     const it = D.items.filter(i => i.sec === x.id);
-    return {x, it, total: students.length * it.length,
-      cnt: students.reduce((a, s) => a + it.filter(i => done[s.id].has(i.id)).length, 0)};
+    const total = students.length * it.length;
+    const cnt = students.reduce((a, s) => a + it.filter(i => done[s.id].has(i.id)).length, 0);
+    return {x, it, total, cnt, pct: total ? Math.round(cnt / total * 100) : 0};
   });
   const rows = students.map(s => {
     const r = {name: s.n, level: s.lv, pct: prog(s).pct, done: done[s.id].size,
@@ -1427,7 +1490,11 @@ function reportData() {
   const pending = recitations.filter(r => r.status === 'pending').length;
   return {subs, rows, allDone, allStars, allPct, ready, approved, pending};
 }
-const csvCell = v => `"${String(v).replace(/"/g, '""')}"`;
+const csvCell = v => {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // منع صيغ Excel/Sheets الخطرة
+  return `"${s.replace(/"/g, '""')}"`;
+};
 function exportCSV() {
   const {subs, allPct, allDone, allStars, ready, approved, pending} = reportData();
   const rows = reportRows();
@@ -1455,8 +1522,11 @@ function exportCSV() {
 function printPDF() {
   const old = document.title;
   document.title = `منارة — تقرير ${new Date().toLocaleDateString('ar-EG')}`;
-  window.addEventListener('afterprint', () => { document.title = old; }, {once: true});
+  let restored = false;
+  const restore = () => { if (restored) return; restored = true; document.title = old; };
+  window.addEventListener('afterprint', restore, {once: true});
   window.print();
+  setTimeout(restore, 5000);
 }
 function reportRows() {
   const q = reportFilter.q.trim().toLowerCase();
@@ -1498,7 +1568,7 @@ function treports() {
       <button class="btn alt" id="excsv">تصدير CSV</button><button class="btn" id="expdf">حفظ PDF</button>
     </div>
     <div class="stats"><div class="card stat"><b>${N(allPct)}%</b><span>إنجاز عام</span></div><div class="card stat"><b>${N(allDone)}</b><span>درس منجز</span></div><div class="card stat c-warn"><i class="si">⭐</i><b>${N(allStars)}</b><span>إجمالي النجوم</span></div><div class="card stat"><b>${N(ready)}</b><span>جاهز للترقية</span></div><div class="card stat"><b>${N(approved)}</b><span>تلاوات مقبولة</span></div><div class="card stat"><b>${N(pending)}</b><span>تلاوات بانتظار</span></div></div>
-    <h2>إنجاز المواد</h2><div class="card">${subs.map(s => `<div class="row" style="margin:8px 0"><div class="grow"><b>${s.icon} ${s.t}</b><div class="m">${N(s.cnt)} / ${N(s.total)} درس</div></div><div style="width:55%"><div class="bar" title="${s.pct}%"><i style="width:${s.pct}%"></i></div></div><b>${N(s.pct)}%</b></div>`).join('')}</div>
+    <h2>إنجاز المواد</h2><div class="card">${subs.map(s => `<div class="row" style="margin:8px 0"><div class="grow"><b>${E(s.x.icon)} ${E(s.x.t)}</b><div class="m">${N(s.cnt)} / ${N(s.total)} درس</div></div><div style="width:55%"><div class="bar" title="${s.pct}%"><i style="width:${s.pct}%"></i></div></div><b>${N(s.pct)}%</b></div>`).join('')}</div>
     <h2>تقدّم الطلاب</h2><div class="card tbl"><table><thead><tr><th>الطالب</th><th>المستوى</th><th>⭐</th><th>عام</th>${SECS.map(x => `<th>${x.icon}</th>`).join('')}</tr></thead><tbody id="rbody"></tbody></table></div>`;
   $('#rq').oninput = e => { reportFilter.q = e.target.value; refreshReportTable(); };
   $('#rl').onchange = e => { reportFilter.lv = e.target.value; refreshReportTable(); };
@@ -1534,7 +1604,7 @@ function shome() {
   ${redoPanel(redoRequests(s.id), 'student')}
   ${(quizRecs.length || quizDone.length) ? `<h2>اختبارات التلاوات</h2>` + quizRecs.map(r => `<div class="card task"><div class="grow"><b>${recWhere(r)}</b> <span class="tag w">📝 ${r.quiz_at ? `أعد ${N(r.quiz_correct)}/${N(r.quiz_total)}` : 'بانتظار الاختبار'}</span><div class="m">أُعتمدت التلاوة — أجب عن أسئلة قصيرة لتحديد إنجازك.</div></div><button class="btn" data-quiz="${r.id}">ابدأ الاختبار</button></div>`).join('') + (quizDone.length ? `<div class="card"><span class="tag ok">✅ أنهيت ${N(quizDone.length)} اختبار تلاوة</span></div>` : '') : ''}
   ${pend.length ? `<h2>تلاوات تحتاج متابعة</h2>` + pend.map(r => `<div class="card task"><div class="grow"><b>${recWhere(r)}</b> <span class="tag ${r.status === 'approved' ? '' : 'w'}">${RECT[r.status] || r.status}</span><div class="m">أُرسلت ${new Date(r.created_at).toLocaleString('ar-EG')}${r.teacher_note ? ' · ' + E(r.teacher_note) : ''}</div></div>${r.status === 'review' ? `<button class="btn" data-redo="${r.id}">🎙️ إعادة</button>` : ''}<button class="btn alt" data-rd="${r.id}">🗑️ حذف</button></div>`).join('') : ''}
-  <h2>مطلوب منك</h2>` + (mine.length ? mine.map(a => `<div class="card task"><div class="grow"><b>${E(IT[a.id].t)}</b><div class="m">الموعد: ${E(dueInfo(a).label)}</div></div>${dueTag(a)}<button class="btn" data-o="${a.id}">ابدأ</button></div>`).join('') : `<div class="card">لا مهام الآن. اختر مادة من القائمة.</div>`) +
+  <h2>مطلوب منك</h2>` + (mine.length ? mine.map(a => `<div class="card task"><div class="grow"><b>${E(IT[a.id]?.t || a.id)}</b><div class="m">الموعد: ${E(dueInfo(a).label)}</div></div>${dueTag(a)}<button class="btn" data-o="${a.id}">ابدأ</button></div>`).join('') : `<div class="card">لا مهام الآن. اختر مادة من القائمة.</div>`) +
     `<h2>موادي</h2><div class="grid">${SECS.map(x => {
       const it = D.items.filter(i => i.sec === x.id && LV.indexOf(i.lv) <= LV.indexOf(s.lv));
       return `<button class="sub" data-sec="${x.id}"><span class="em">${x.icon}</span><b>${x.t}</b><div class="m">${N(it.filter(i => done[s.id].has(i.id)).length)} / ${N(it.length)}</div></button>`;
@@ -1555,7 +1625,7 @@ function slive() {
   const rows = liveClasses.filter(liveMine).sort((a, b) => liveStart(a) - liveStart(b));
   app.innerHTML = `<h1>الحصص المباشرة</h1>` +
     (rows.length ? rows.map(c => {
-      const open = !['ended', 'cancelled'].includes(c.status) && liveWindow(c);
+      const open = c.status === 'live' && liveWindow(c);
       const attended = attendance.some(a => a.class_id === c.id && a.student_id === s.id);
       return `<div class="card task"><div class="grow"><b>${E(c.title)}</b><div class="m">${E(liveWhen(c))} · ${E(liveTargetNames(c))}</div>${c.lesson_id ? `<div class="m">الدرس: ${E(IT[c.lesson_id]?.t || c.lesson_id)}</div>` : ''}</div><span class="tag ${c.status === 'live' ? 'ok' : 'w'}">${E(liveStatusLabel(c))}</span>${attended ? '<span class="tag ok">✅ حضرت</span>' : ''}${open ? `<button class="btn" data-ljoin="${c.id}">🎥 انضم</button>` : ''}</div>`;
     }).join('') : `<div class="card">لا توجد حصص مجدولة لك الآن.</div>`);
@@ -1579,7 +1649,15 @@ function liveRoomView() {
     $('#lback').onclick = back;
     return;
   }
-  const teacher = isTeacher();
+  // الطالب لا يدخل الغرفة قبل أن يبدأ المعلّم الحصة رغم فتح نافذة الوقت.
+  if (mode !== 'T' && c.status !== 'live') {
+    app.innerHTML = `<div class="card"><h1 style="margin-top:0">لم تبدأ الحصة بعد</h1>
+      <div class="m">غرفة الفيديو تُفتح حين يضغط المعلّم «▶️ ابدأ الحصة».</div>
+      <div class="row" style="margin-top:14px"><button class="btn" id="lback">العودة للحصص</button></div></div>`;
+    $('#lback').onclick = back;
+    return;
+  }
+  const teacher = mode === 'T' && isTeacher();
   const s = me();
   const displayName = teacher
     ? (user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'المعلّم')
@@ -1724,7 +1802,9 @@ function gameItems(g) {
 }
 const NJ = 'ادذرزو', Z = '\u200d';
 function lesson() {
-  const it = IT[view.id], prev = mode === 'T';
+  const it = IT[view.id];
+  if (!it) { app.innerHTML = `<div class="card">الدرس غير متاح أو حُذف من المنهج. تواصل مع المعلّم.</div>`; return; }
+  const prev = mode === 'T';
   let b = '', qs = null, manual = false;
   if (it.kind === 'taj') {
     b = `<div class="card"><b>الهدف:</b> ${E(it.goal)}</div>` + it.expl.map(p => `<div class="card">${E(p)}</div>`).join('') + `<h2>نقاط مهمة</h2><div class="card">${it.keys.map(k => '• ' + E(k)).join('<br>')}</div>` + (it.ex.length ? `<h2>أمثلة من القرآن</h2>` + it.ex.map(e => `<div class="card"><b>${E(e.text)}</b> ${e.note ? '<span class="tag">' + E(e.note) + '</span>' : ''}<div class="m">${E(e.loc)}</div><div class="ex ar">${E(e.v)}</div></div>`).join('') : '');
@@ -1733,7 +1813,7 @@ function lesson() {
     b = `<div class="card">${E(it.intro)}</div>` + it.scenes.map((t, i) => `<div class="card"><span class="tag">${N(i + 1)}</span> ${E(t)}</div>`).join('') + `<div class="fb"><b>ماذا نتعلم؟</b> ${E(it.learn)}<br><b>أطبّق اليوم:</b> ${E(it.apply)}</div>`;
     qs = it.quiz;
   } else if (it.kind === 'adab') {
-    b = `<div class="card">${E(it.scen)}</div>` + `<div class="card" id="ad"></div>`;
+    b = `<div class="card">${E(it.scen)}</div>`;
     qs = [{q: 'ماذا تفعل؟', o: it.ch.map(c => c.t), a: it.ch.findIndex(c => c.ok), whys: it.ch.map(c => c.fb + ' ' + it.adab)}];
   } else if (it.kind === 'ltr') {
     manual = true;
@@ -1753,7 +1833,6 @@ function lesson() {
     } else if (!prev) celebrate('party', 'راجعت الدرس 👏', 'كل مراجعة تزيد إتقانك');
     $('#fin').innerHTML = `<div class="fb"><b>${prev ? 'انتهت المعاينة.' : 'أنهيتَ الدرس 🏮'}</b></div>`;
   };
-  if (it.kind === 'adab') $('#ad').remove();
   if (qs) $('#qz').appendChild(quiz(qs, fin));
   if (manual) {
     $('#qz').innerHTML = `<button class="btn" id="dn">${prev ? '(في المنصة يؤكد المعلم الإتقان)' : 'أتقنتُ هذه الحروف'}</button>`;
@@ -1790,7 +1869,14 @@ function reciteDlg(surah, ayah, surahName, scope = 'ayah') {
   let mr = null, stream = null, chunks = [], blob = null;
   const ext = t => /mp4/.test(t) ? 'm4a' : /ogg/.test(t) ? 'ogg' : /wav/.test(t) ? 'wav' : 'webm';
   const stopStream = () => { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } };
-  $('#rx').onclick = () => { if (mr?.state === 'recording') mr.stop(); stopStream(); d.close(); };
+  const cleanupRecording = () => {
+    if (mr && mr.state !== 'inactive') { try { mr.stop(); } catch { /* تجاهل */ } }
+    stopStream();
+    mr = null;
+  };
+  $('#rx').onclick = () => { cleanupRecording(); d.close(); };
+  // Escape يغلق <dialog> دون تفعيل زر الإغلاق؛ أوقف المايكروفون في كل الأحوال.
+  d.addEventListener('close', cleanupRecording, {once: true});
   goBtn.onclick = async () => {
     if (mr?.state === 'recording') { mr.stop(); return; }
     try {
@@ -1963,11 +2049,12 @@ function trec() {
 }
 
 function quran() {
-  let n = view.n || 1, hide = false;
-  let reciter = localStorage.getItem('manara.reciter') || 'ar.alafasy';
-  let rate = +(localStorage.getItem('manara.rate') || 1);
-  let auto = localStorage.getItem('manara.auto') === '1';
+  let n = Math.min(Math.max(+(view.n || 1) || 1, 1), D.q.length), hide = false;
+  let reciter = safeGet('manara.reciter') || 'ar.alafasy';
+  let rate = +(safeGet('manara.rate') || 1);
+  let auto = safeGet('manara.auto') === '1';
   const audio = new Audio();
+  quranAudio = audio;
   audio.preload = 'none';
   audio.style.display = 'none';
   let current = null, keys = [], playToken = 0;
@@ -2005,6 +2092,7 @@ function quran() {
   audio.onerror = () => { toast('تعذّر تحميل التلاوة. جرّب قارئاً آخر أو تحقق من الاتصال.'); current = null; sync(); };
 
   function draw() {
+    stop(); // لا يبقى الصوت القديم يعمل بعد تغيير السورة أو إخفاء الآيات
     const s = D.q[n - 1];
     const surRec = !isTeacher() && sid
       ? recitations.filter(r => r.student_id === sid && r.surah === n && r.scope === 'surah').slice(-1)[0]
@@ -2019,7 +2107,7 @@ function quran() {
         <label>السرعة <select id="rt" aria-label="سرعة التلاوة">${[0.75, 1, 1.25, 1.5].map(v => `<option value="${v}" ${v === rate ? 'selected' : ''}>${v}×</option>`).join('')}</select></label>
         <label><input type="checkbox" id="au" ${auto ? 'checked' : ''}> تتابع تلقائي</label>
         <button class="btn alt" id="plall">▶ تلاوة السورة</button><button class="btn alt" id="stp">■ إيقاف</button>
-        ${!isTeacher() && sid ? `<button class="btn" id="rsur">🎙️ تسجيل السورة كاملة</button>${surRec ? `<span class="tag">${RECT[surRec.status] || surRec.status}</span>${surRec.status === 'approved' && !surRec.quiz_passed ? `<button class="btn mini" id="qzs" title="اختبار قصير لتحديد الدرس">📝 اختبار</button>` : ''}${surRec.status !== 'approved' ? `<button class="btn alt mini" id="drs" title="حذف تسجيل السورة">🗑️</button>` : ''}` : ''}` : ''}
+        ${!isTeacher() && sid ? `<button class="btn" id="rsur">🎙️ تسجيل السورة كاملة</button>${surRec ? `<span class="tag">${RECT[surRec.status] || surRec.status}</span>${surRec.status === 'approved' && !surRec.quiz_passed ? `<button class="btn mini" id="qzs" title="اختبار قصير لتحديد الدرس" aria-label="اختبار قصير لتحديد الدرس">📝 اختبار</button>` : ''}${surRec.status !== 'approved' ? `<button class="btn alt mini" id="drs" title="حذف تسجيل السورة" aria-label="حذف تسجيل السورة">🗑️</button>` : ''}` : ''}` : ''}
         <label style="margin-inline-start:auto"><input type="checkbox" id="hd" ${hide ? 'checked' : ''}> وضع الحفظ: إخفاء الآيات (اضغط على الآية لإظهارها)</label>
       </div>
       <div class="card ar qtxt" id="qt" style="margin-top:12px"></div>
@@ -2044,7 +2132,9 @@ function quran() {
         rb.onclick = () => reciteDlg(n, i + 1, s.name);
         row.appendChild(rb);
       }
-      const mine = recitations.filter(r => r.surah === n && r.ayah === i + 1 && r.scope !== 'surah').slice(-1)[0];
+      const mine = !isTeacher() && sid
+        ? recitations.filter(r => r.student_id === sid && r.surah === n && r.ayah === i + 1 && r.scope !== 'surah').slice(-1)[0]
+        : null;
       if (mine) {
         const tag = document.createElement('span'); tag.className = 'tag'; tag.style.alignSelf = 'center'; tag.textContent = RECT[mine.status] || mine.status;
         row.appendChild(tag);
@@ -2066,9 +2156,9 @@ function quran() {
     app.appendChild(audio);
     qt.querySelectorAll('[data-g]').forEach(b => b.onclick = () => play(+b.dataset.g, b.dataset.akey));
     $('#sf').onchange = e => { n = +e.target.value; view.n = n; stop(); draw(); };
-    $('#rc').onchange = e => { reciter = e.target.value; localStorage.setItem('manara.reciter', reciter); stop(); };
-    $('#rt').onchange = e => { rate = +e.target.value; localStorage.setItem('manara.rate', String(rate)); audio.playbackRate = rate; };
-    $('#au').onchange = e => { auto = e.target.checked; localStorage.setItem('manara.auto', auto ? '1' : '0'); };
+    $('#rc').onchange = e => { reciter = e.target.value; safeSet('manara.reciter', reciter); stop(); };
+    $('#rt').onchange = e => { rate = +e.target.value; safeSet('manara.rate', String(rate)); audio.playbackRate = rate; };
+    $('#au').onchange = e => { auto = e.target.checked; safeSet('manara.auto', auto ? '1' : '0'); };
     $('#hd').onchange = e => { hide = e.target.checked; draw(); };
     $('#plall').onclick = () => { if (keys[0]) play(keys[0].g, keys[0].key); };
     $('#stp').onclick = stop;

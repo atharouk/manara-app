@@ -230,34 +230,37 @@ grant select, insert, update, delete on public.completions to authenticated;
 grant select, insert, update, delete on public.assignments to authenticated;
 grant select on public.user_roles to authenticated;
 
--- الحساب التجريبي للمعلّم: يُمنح دور المعلّم تلقائياً
+-- الحساب التجريبي للمعلّم: يُضاف دوره مرة واحدة فقط عند أول تشغيل (لا يُعاد ترقيته بعد إيقافه)
 insert into public.user_roles (user_id, role, email)
 select id, 'teacher', email from auth.users
 where email = 'manara.teacher@example.com'
-on conflict (user_id) do update set role = 'teacher';
+on conflict (user_id) do nothing;
 
--- بيانات تجريبية اختيارية (يمكن حذف هذا القسم في الإنتاج)
-insert into public.students (id, name, level) values
-  ('s1', 'أحمد', 'مبتدئ'),
-  ('s2', 'مريم', 'متوسط'),
-  ('s3', 'سلمى', 'مبتدئ'),
-  ('s4', 'زياد', 'متقدم'),
-  ('s5', 'ريم', 'مبتدئ'),
-  ('s6', 'هدى', 'مبتدئ')
-on conflict (id) do nothing;
+-- بيانات تجريبية اختيارية: تُضاف فقط إذا كانت قاعدة البيانات فارغة تماماً من الطلاب
+do $$
+begin
+  if not exists (select 1 from public.students) then
+    insert into public.students (id, name, level) values
+      ('s1', 'أحمد', 'مبتدئ'),
+      ('s2', 'مريم', 'متوسط'),
+      ('s3', 'سلمى', 'مبتدئ'),
+      ('s4', 'زياد', 'متقدم'),
+      ('s5', 'ريم', 'مبتدئ'),
+      ('s6', 'هدى', 'مبتدئ');
 
-insert into public.completions (student_id, lesson_id) values
-  ('s1', 't-intro'), ('s1', 'a-salam'), ('s1', 'l-0'),
-  ('s2', 't-ghunna'), ('s2', 's-hira'),
-  ('s3', 'a-food'),
-  ('s4', 't-madd-lazim'),
-  ('s6', 'l-1'), ('s6', 'l-2')
-on conflict (student_id, lesson_id) do nothing;
+    insert into public.completions (student_id, lesson_id) values
+      ('s1', 't-intro'), ('s1', 'a-salam'), ('s1', 'l-0'),
+      ('s2', 't-ghunna'), ('s2', 's-hira'),
+      ('s3', 'a-food'),
+      ('s4', 't-madd-lazim'),
+      ('s6', 'l-1'), ('s6', 'l-2');
 
-insert into public.assignments (lesson_id, target, due, due_date) values
-  ('s-hira', 'all', 'الخميس', current_date + ((4 - extract(isodow from current_date)::int + 7) % 7)),
-  ('t-noon-tanween', 's1', 'السبت', current_date + ((6 - extract(isodow from current_date)::int + 7) % 7))
-on conflict (lesson_id, target) do nothing;
+    insert into public.assignments (lesson_id, target, due, due_date) values
+      ('s-hira', 'all', 'الخميس', current_date + ((4 - extract(isodow from current_date)::int + 7) % 7)),
+      ('t-noon-tanween', 's1', 'السبت', current_date + ((6 - extract(isodow from current_date)::int + 7) % 7))
+      on conflict (lesson_id, target) do nothing;
+  end if;
+end $$;
 
 -- إذا كانت المهام التجريبية موجودة من قبل بلا تاريخ، نحسب أقرب موعد للاسم العربي
 update public.assignments
@@ -412,3 +415,14 @@ drop policy if exists "student_delete_pending" on public.recitations;
 create policy "student_delete_pending" on public.recitations
   for delete to authenticated
   using (student_id = public.my_student_id() and status in ('pending', 'review'));
+
+-- ---------- منح service_role ما يحتاجه من الدوال المساعدة ----------
+-- المتصفح يستخدم المفتاح العام فقط؛ هذه المنح للإدارة/الخلفية ولا تمنح صلاحية للطالب.
+grant execute on function public.is_teacher() to service_role;
+grant execute on function public.my_student_id() to service_role;
+grant execute on function public.create_student_account(text, text, text) to service_role;
+grant execute on function public.reset_student_password(text, text) to service_role;
+grant execute on function public.remove_student_account(text) to service_role;
+grant execute on function public.can_delete_recitation(text) to service_role;
+grant execute on function public.submit_recitation_quiz(bigint, text[], int, int) to service_role;
+revoke all on function public.recitation_approved_completion() from public, anon;

@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
     const payload = await req.json().catch(() => ({}));
     const test = payload?.test === true;
     const cronSecret = Deno.env.get('REPORT_CRON_SECRET');
-    if (cronSecret && (req.headers.get('x-manara-cron') || '') !== cronSecret)
+    if (!cronSecret || (req.headers.get('x-manara-cron') || '') !== cronSecret)
       return json({error:'unauthorized'}, 401);
     const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const apiKey = Deno.env.get('RESEND_API_KEY');
@@ -110,13 +110,11 @@ Deno.serve(async (req: Request) => {
     const assigns = ar.data || [];
     const redos = redoOutstanding(recs);
     const newDone = completions.filter(c => c.created_at >= since);
-    const newApproved = recs.filter(r => r.status === 'approved' && r.created_at >= since);
+    const newApproved = recs.filter(r => r.status === 'approved' && (r.reviewed_at || r.created_at) >= since);
     const pending = recs.filter(r => r.status === 'pending');
 
     const targetsFor = (s: Student) => assigns.filter(a =>
-      a.target === 'all' || a.target === s.id ||
-      (Array.isArray(a.target) && a.target.includes(s.id)) ||
-      (typeof a.target === 'string' && a.target.includes(s.id))).length;
+      a.target === 'all' || a.target === s.id).length;
 
     const rowsFor = (s: Student) => {
       const mine = completions.filter(c => c.student_id === s.id);
@@ -135,13 +133,21 @@ Deno.serve(async (req: Request) => {
     const deliver = async (to: string, subject: string, html: string, log: boolean) => {
       if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { skipped.push(to || '(empty)'); return; }
       if (log) {
-        const {data: prior} = await supabase.from('weekly_report_logs')
-          .select('week_key').eq('week_key', weekKey).eq('recipient', to).maybeSingle();
-        if (prior) { skipped.push(to); return; }
+        const {error: reserveErr} = await supabase.from('weekly_report_logs')
+          .insert({week_key: weekKey, recipient: to});
+        if (reserveErr) {
+          if (reserveErr.code === '23505') skipped.push(to);
+          else failed.push(`${to}: ${reserveErr.message}`);
+          return;
+        }
       }
       const {error: e} = await resend.emails.send({from, to: [to], subject, html});
-      if (e) { failed.push(`${to}: ${e.message}`); return; }
-      if (log) await supabase.from('weekly_report_logs').insert({week_key: weekKey, recipient: to});
+      if (e) {
+        if (log) await supabase.from('weekly_report_logs')
+          .delete().eq('week_key', weekKey).eq('recipient', to);
+        failed.push(`${to}: ${e.message}`);
+        return;
+      }
       sent.push(to);
     };
 
