@@ -281,18 +281,26 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:.9rem}select,i
       <span class="logo-word">مَنَارَة</span>
       <span class="logo-sub">مِنَصَّةٌ تَعْلِيمِيَّةٌ رَقْمِيَّةٌ</span>
     </div>
-    <p class="m">دخول المعلّم لإدارة الطلاب والمهام وحفظ التقدّم سحابياً.</p>
+    <p class="m" id="authIntro">دخول المعلّم لإدارة الطلاب والمهام وحفظ التقدّم سحابياً.</p>
     <form id="authform" aria-describedby="amsg">
       <label for="em">البريد الإلكتروني</label>
-      <input id="em" type="email" autocomplete="username" placeholder="teacher@example.com" required>
+      <input id="em" type="email" autocomplete="username" placeholder="name@example.com" required>
       <label for="pw">كلمة المرور</label>
       <input id="pw" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      <div id="regFields" hidden>
+        <label for="rn">اسم الطالب</label>
+        <input id="rn" type="text" autocomplete="name" placeholder="اسم الطالب الكامل">
+        <label for="rc">رمز الدعوة من المعلّم</label>
+        <input id="rc" type="text" autocomplete="off" dir="ltr" placeholder="MAN-XXXXXXXX" style="text-align:center">
+      </div>
       <div class="row" style="margin-top:14px">
         <button class="btn" id="sin" type="submit">دخول</button>
+        <button type="button" class="linkbtn" id="regToggle">ليس لديك حساب؟ سجّل كطالب</button>
+        <button type="button" class="linkbtn" id="loginToggle" hidden>لديك حساب؟ دخول</button>
       </div>
     </form>
     <p id="amsg" class="m" role="status" aria-live="polite"></p>
-    <p class="m" style="margin-top:10px">للمعلّمين فقط: التسجيل مغلق، وتُنشأ الحسابات من لوحة Supabase. أمّا الطلاب فيستخدمون حسابات أنشأها معلّمهم من صفحة «الطلاب» ← «حساب».</p>
+    <p class="m" style="margin-top:10px">حسابات المعلّمين تُنشأ من لوحة Supabase فقط. الطلاب يمكنهم التسجيل ذاتياً برمز دعوة يحصلون عليه من معلّمهم من صفحة «الطلاب» ← «رموز الدعوة».</p>
   </div>
 </div>
 <script type="module" src="app.js"></script>

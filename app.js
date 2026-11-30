@@ -537,6 +537,30 @@ async function seedDemo() {
 }
 
 /* ---------- Auth ---------- */
+let registering = false;
+function friendlySetupError(msg) {
+  const m = String(msg || '');
+  return /student_invites|schema cache|self_register_student|Could not find the function/i.test(m)
+    ? 'التسجيل الذاتي غير مفعّل بعد في Supabase. تواصل مع المعلّم لتنفيذ supabase/student_signup.sql.'
+    : m;
+}
+function setRegisterMode(on) {
+  registering = on;
+  $('#regFields').hidden = !on;
+  $('#regToggle').hidden = on;
+  $('#loginToggle').hidden = !on;
+  $('#sin').textContent = on ? 'إنشاء حساب الطالب' : 'دخول';
+  $('#pw').autocomplete = on ? 'new-password' : 'current-password';
+  $('#pw').minLength = on ? 8 : 0;
+  $('#authIntro').textContent = on
+    ? 'أنشئ حساب طالب برمز الدعوة الذي أرسله معلّمك.'
+    : 'دخول المعلّم لإدارة الطلاب والمهام وحفظ التقدّم سحابياً.';
+  $('#pw').placeholder = on ? '٨ أحرف فأكثر' : '••••••••';
+  $('#amsg').textContent = '';
+  (on ? $('#rn') : $('#em'))?.focus();
+}
+$('#regToggle').onclick = () => setRegisterMode(true);
+$('#loginToggle').onclick = () => setRegisterMode(false);
 function setBackgroundInert(on) {
   document.querySelectorAll('header, .demo, .shell, #cheer').forEach(el => {
     el.inert = on;
@@ -551,6 +575,7 @@ function showAuth(msg) {
   $('#em')?.focus();
 }
 function resetSessionState() {
+  setRegisterMode(false);
   sessionGen++;
   stopLiveRoomWatch();
   if (quranAudio) { quranAudio.pause(); quranAudio.removeAttribute('src'); quranAudio.load(); quranAudio = null; }
@@ -579,7 +604,7 @@ async function startApp(u) {
 }
 async function boot() {
   if (!sb) {
-    $('#sin').disabled = true; $('#out').disabled = true;
+    $('#sin').disabled = true; $('#out').disabled = true; $('#regToggle').hidden = true;
     showAuth('يرجى تعبئة SUPABASE_URL و SUPABASE_ANON_KEY في config.js أولاً.');
     return;
   }
@@ -598,6 +623,21 @@ $('#authform').addEventListener('submit', async e => {
   if (!sb) { showAuth('يرجى تعبئة إعدادات Supabase أولاً.'); return; }
   const email = $('#em').value.trim(), password = $('#pw').value;
   $('#sin').disabled = true;
+  if (registering) {
+    const name = $('#rn').value.trim(), code = $('#rc').value.trim().toUpperCase();
+    if (name.length < 2) { $('#sin').disabled = false; $('#amsg').textContent = 'اكتب اسم الطالب (حرفان على الأقل).'; return; }
+    if (!/^[A-Z0-9-]{6,40}$/.test(code)) { $('#sin').disabled = false; $('#amsg').textContent = 'رمز الدعوة غير صالح.'; return; }
+    const {error} = await sb.rpc('self_register_student', {
+      p_name: name, p_email: email, p_password: password, p_code: code
+    });
+    $('#sin').disabled = false;
+    if (error) { $('#amsg').textContent = friendlySetupError(error.message || 'تعذّر إنشاء الحساب.'); return; }
+    setRegisterMode(false);
+    $('#em').value = email; $('#pw').value = password;
+    const {error: signErr} = await sb.auth.signInWithPassword({email, password});
+    if (signErr) $('#amsg').textContent = 'تم إنشاء الحساب. سجّل الدخول الآن.';
+    return;
+  }
   const {error} = await sb.auth.signInWithPassword({email, password});
   $('#sin').disabled = false;
   if (error) { $('#amsg').textContent = error.message; return; }
@@ -1209,7 +1249,7 @@ function thome() {
   });
 }
 function tstud() {
-  app.innerHTML = `<h1>الطلاب</h1><div class="row" style="margin-bottom:10px"><div class="grow m">${N(students.length)} طالب مسجّل · ${N(roles.filter(r => r.role === 'student').length)} حساب طالب</div><button class="btn" id="adds">+ إضافة طالب</button></div><div class="card tbl"><table><thead><tr><th>الطالب</th><th>المستوى</th><th>التقدم في مستواه</th><th>أنجز</th><th>الحساب</th><th>إجراءات</th></tr></thead><tbody>${students.map(s => {
+  app.innerHTML = `<h1>الطلاب</h1><div class="row" style="margin-bottom:10px"><div class="grow m">${N(students.length)} طالب مسجّل · ${N(roles.filter(r => r.role === 'student').length)} حساب طالب</div><button class="btn alt" id="invites">🔗 رموز الدعوة</button><button class="btn" id="adds">+ إضافة طالب</button></div><div class="card tbl"><table><thead><tr><th>الطالب</th><th>المستوى</th><th>التقدم في مستواه</th><th>أنجز</th><th>الحساب</th><th>إجراءات</th></tr></thead><tbody>${students.map(s => {
     const p = prog(s), acc = roles.find(r => r.student_id === s.id);
     return `<tr><td><b>${E(s.n)}</b></td><td><span class="tag">${s.lv}</span></td><td><div class="bar" title="${p.pct}%"><i style="width:${p.pct}%"></i></div></td><td>${N(done[s.id].size)} درساً</td><td>${acc ? `<span class="tag">${E(acc.email || 'مربوط')}</span>` : '<span class="m">—</span>'}</td><td class="row" style="gap:4px;flex-wrap:wrap"><button class="btn alt" data-p="${s.id}">ملف</button><button class="btn alt" data-v="${s.id}">عرض</button><button class="btn alt" data-e="${s.id}">تعديل</button><button class="btn alt" data-ac="${s.id}">حساب</button><button class="btn alt" data-d="${s.id}">حذف</button></td></tr>`;
   }).join('')}</tbody></table></div>`;
@@ -1229,6 +1269,59 @@ function tstud() {
     }
   });
   $('#adds').onclick = () => studentDlg(null);
+  $('#invites').onclick = inviteDlg;
+}
+function genInviteCode() {
+  return 'MAN-' + uidPart().replace(/-/g, '').slice(0, 8).toUpperCase();
+}
+async function inviteDlg() {
+  const d = $('#dlg');
+  d.innerHTML = `<h2 style="margin-top:0;color:var(--ink)">رموز دعوة الطلاب</h2>
+    <div class="m">شارك الرمز مع الطالب ليستخدمه في شاشة الدخول ← «سجّل كطالب». الرمز ينشئ حساب طالب فقط، ولا يمنح صلاحية المعلّم.</div>
+    <div id="inviteList" class="card" style="margin-top:12px">جارٍ التحميل…</div>
+    <h3>إنشاء رمز جديد</h3>
+    <label>عدد الطلاب المسموح لهم</label><input id="ivUses" type="number" min="1" max="100" value="1">
+    <label>مدة الصلاحية بالأيام (0 = بلا انتهاء)</label><input id="ivDays" type="number" min="0" max="365" value="7">
+    <div class="row" style="margin-top:14px"><button class="btn" id="ivGen">إنشاء رمز</button><button class="btn alt" id="ivClose">إغلاق</button></div>`;
+  d.showModal();
+  $('#ivClose').onclick = () => d.close();
+  const list = $('#inviteList');
+  const refresh = async () => {
+    const {data, error} = await sb.from('student_invites')
+      .select('id,code,uses,max_uses,expires_at,active,created_at')
+      .order('created_at', {ascending: false});
+    if (error) { list.innerHTML = `<div class="m">${E(friendlySetupError(error.message))}</div>`; return; }
+    list.innerHTML = data.length ? data.map(v => {
+      const exp = v.expires_at ? new Date(v.expires_at).toLocaleDateString('ar-EG') : 'بلا انتهاء';
+      return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b dir="ltr">${E(v.code)}</b><div class="m">${N(v.uses)} / ${N(v.max_uses)} · ${E(exp)}${v.active ? '' : ' · معطّل'}</div></div><button class="btn alt mini" data-ivcopy="${E(v.code)}">نسخ</button><button class="btn alt mini" data-ivdel="${E(v.id)}">حذف</button></div>`;
+    }).join('') : `<div class="m">لا توجد رموز بعد. أنشئ رمزاً وأرسله للطلاب.</div>`;
+    list.querySelectorAll('[data-ivcopy]').forEach(b => b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.ivcopy); toast('تم نسخ الرمز'); }
+      catch { prompt('رمز الدعوة:', b.dataset.ivcopy); }
+    });
+    list.querySelectorAll('[data-ivdel]').forEach(b => b.onclick = async () => {
+      if (!confirm('حذف هذا الرمز؟')) return;
+      const {error} = await sb.from('student_invites').delete().eq('id', b.dataset.ivdel);
+      if (error) { toast(friendlySetupError(error.message)); return; }
+      toast('تم حذف الرمز'); await refresh();
+    });
+  };
+  await refresh();
+  $('#ivGen').onclick = async () => {
+    const btn = $('#ivGen'); btn.disabled = true;
+    const uses = Math.min(100, Math.max(1, +$('#ivUses').value || 1));
+    const days = Math.min(365, Math.max(0, +$('#ivDays').value || 0));
+    const expires_at = days ? new Date(Date.now() + days * 86400000).toISOString() : null;
+    let code = genInviteCode(), tries = 0;
+    while (tries++ < 3) {
+      const {error} = await sb.from('student_invites')
+        .insert({code, max_uses: uses, expires_at, created_by: user.id});
+      if (!error) { toast('تم إنشاء الرمز'); btn.disabled = false; await refresh(); return; }
+      if (error.code === '23505') { code = genInviteCode(); continue; }
+      toast(friendlySetupError(error.message)); btn.disabled = false; return;
+    }
+    toast('تعذّر توليد رمز فريد، حاول مرة أخرى'); btn.disabled = false;
+  };
 }
 function studentDlg(id) {
   const s = id ? students.find(x => x.id === id) : null;
