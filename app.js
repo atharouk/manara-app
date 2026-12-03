@@ -907,13 +907,30 @@ function boardShape(ctx, s, w, h) {
   ctx.restore();
 }
 function boardTextSize(s) { return Math.max(18, Math.min(44, +(s?.size || 26))); }
+function boardTextLines(ctx, s, w) {
+  const size = boardTextSize(s);
+  const maxW = Math.max(60, (s.x || 0.95) * w - 12);
+  const lines = [];
+  String(s.text || '').split('\n').forEach(raw => {
+    const words = raw.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) { lines.push(''); return; }
+    let line = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const test = line + ' ' + words[i];
+      if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = words[i]; }
+      else line = test;
+    }
+    lines.push(line);
+  });
+  return {lines, size};
+}
 function boardText(ctx, s, w, h) {
   if (typeof s.x !== 'number' || typeof s.y !== 'number' || !s.text) return;
   ctx.save();
   ctx.fillStyle = s.c; ctx.font = `600 ${boardTextSize(s)}px system-ui, sans-serif`;
   ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-  String(s.text).split('\n').forEach((line, i) =>
-    ctx.fillText(line, s.x * w, s.y * h + i * boardTextSize(s) * 1.25));
+  const {lines, size} = boardTextLines(ctx, s, w);
+  lines.forEach((line, i) => ctx.fillText(line, s.x * w, s.y * h + i * size * 1.25));
   ctx.restore();
 }
 function boardDrawStroke(ctx, s, w, h) {
@@ -936,6 +953,15 @@ function boardDrawStroke(ctx, s, w, h) {
 }
 function boardBounds(s, w, h) {
   if (s?.t === 'text' && typeof s.x === 'number' && typeof s.y === 'number') {
+    const ctx = boardCtx()?.ctx;
+    if (ctx) {
+      ctx.save(); ctx.font = `600 ${boardTextSize(s)}px system-ui, sans-serif`;
+      const {lines, size} = boardTextLines(ctx, s, w);
+      const wide = Math.max(1, ...lines.map(l => ctx.measureText(l).width));
+      ctx.restore();
+      const right = s.x * w, top = s.y * h;
+      return [right - wide, top, right, top + lines.length * size * 1.25];
+    }
     const size = boardTextSize(s), lines = String(s.text || '').split('\n');
     const right = s.x * w, top = s.y * h;
     const wide = Math.max(1, ...lines.map(l => l.length)) * size * .72;
@@ -1030,6 +1056,7 @@ async function boardView() {
       <button class="btn alt" id="bu" title="تراجع Ctrl+Z" aria-label="تراجع">↶ <span class="tlbl">تراجع</span></button>
       <button class="btn alt" id="br" title="إعادة Ctrl+Y" aria-label="إعادة">↷ <span class="tlbl">إعادة</span></button>
       <button class="btn alt" id="bpng" title="تنزيل اللوحة صورة" aria-label="تنزيل صورة">⬇️ <span class="tlbl">صورة</span></button>
+      <button class="btn alt" id="bquran" title="فتح المصحف" aria-label="فتح المصحف">📖 <span class="tlbl">المصحف</span></button>
       <button class="btn" id="bfull" title="ملء الشاشة" aria-label="ملء الشاشة">⛶ <span class="tlbl">ملء الشاشة</span></button>
       <button class="btn lamp" id="bc" title="مسح السبورة" aria-label="مسح السبورة">🗑️ <span class="tlbl">مسح</span></button>
       <button class="btn alt" id="bcompact" title="${boardCompact ? 'إظهار أسماء الأدوات' : 'تصغير الأدوات'}" aria-label="${boardCompact ? 'توسيع الأدوات' : 'تصغير الأدوات'}">${boardCompact ? '🔼' : '🔽'} <span class="tlbl">${boardCompact ? 'توسيع' : 'تصغير'}</span></button>
@@ -1041,6 +1068,57 @@ async function boardView() {
   </div>`;
   wireBoard();
   boardRedraw();
+}
+function boardQuranDlg() {
+  const surahN = +(safeGet('manara.board.quran.surah') || 1);
+  const ayahN = +(safeGet('manara.board.quran.ayah') || 1);
+  const s = D.q[surahN - 1] || D.q[0];
+  const ay = Math.min(Math.max(ayahN, 1), s.v.length);
+  const ayText = s.v[ay - 1] || '';
+  const d = $('#dlg');
+  d.innerHTML = `<h2 style="margin-top:0;color:var(--ink)">📖 المصحف على السبورة</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label style="margin:0;flex:1">السورة<select id="bqs">${D.q.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${N(x.id)}. ${E(x.name)}</option>`).join('')}</select></label>
+      <label style="margin:0;width:120px">الآية<select id="bqa">${s.v.map((_, i) => `<option value="${i + 1}" ${i + 1 === ay ? 'selected' : ''}>${N(i + 1)}</option>`).join('')}</select></label>
+    </div>
+    <div class="card ar qtxt" id="bqprev" style="margin:0;line-height:2.1">${E(ayText)} ﴿${N(ay)}﴾</div>
+    <div class="row" style="margin-top:14px;flex-wrap:wrap">
+      <button class="btn" id="bqadd">إضافة للسبورة</button>
+      <button class="btn alt" id="bqgo">فتح صفحة القرآن</button>
+      <button class="btn alt" id="bqx">إغلاق</button>
+    </div>`;
+  d.showModal();
+  const refresh = () => {
+    const sn = +$('#bqs').value;
+    const ss = D.q[sn - 1];
+    const prevA = +($('#bqa').value || 1);
+    $('#bqa').innerHTML = ss.v.map((_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(prevA, ss.v.length) ? 'selected' : ''}>${N(i + 1)}</option>`).join('');
+    const an = +$('#bqa').value;
+    $('#bqprev').textContent = (ss.v[an - 1] || '') + ' ﴿' + N(an) + '﴾';
+    safeSet('manara.board.quran.surah', String(sn));
+    safeSet('manara.board.quran.ayah', String(an));
+  };
+  $('#bqs').onchange = refresh;
+  $('#bqa').onchange = refresh;
+  $('#bqx').onclick = () => d.close();
+  $('#bqgo').onclick = () => { d.close(); go({p: 'quran', n: +$('#bqs').value}); };
+  $('#bqadd').onclick = () => {
+    const sn = +$('#bqs').value, an = +$('#bqa').value;
+    const ss = D.q[sn - 1], txt = ss.v[an - 1] || '';
+    const size = Math.max(22, Math.min(38, board.width * 5));
+    board.strokes.push({
+      t: 'text', x: 0.95, y: 0.12 + Math.min(board.strokes.filter(s => s.t === 'text').length * 0.1, 0.6),
+      text: `${txt} ﴿${N(an)}﴾  [${ss.name}]`, c: board.color, size
+    });
+    if (board.strokes.length > 400) board.strokes.shift();
+    board.redo = [];
+    boardSave();
+    boardRedraw();
+    safeSet('manara.board.quran.surah', String(sn));
+    safeSet('manara.board.quran.ayah', String(an));
+    d.close();
+    toast('أُضيفت الآية إلى السبورة');
+  };
 }
 function wireBoard() {
   const cv = $('#board');
@@ -1056,6 +1134,7 @@ function wireBoard() {
     b.setAttribute('aria-label', boardCompact ? 'توسيع الأدوات' : 'تصغير الأدوات');
     boardRedraw();
   };
+  if ($('#bquran')) $('#bquran').onclick = boardQuranDlg;
   if ($('#bfull') && shell) $('#bfull').onclick = async () => {
     if (boardIsFull()) {
       if (document.fullscreenElement || document.webkitFullscreenElement) {
@@ -1532,6 +1611,7 @@ function tlive() {
     const c = liveClasses.find(x => x.id === b.dataset.lstart);
     if (!c || !await setLiveStatus(c.id, 'live')) return;
     c.status = 'live';
+    c._liveOpenedAt = Date.now();
     toast('بدأت الحصة');
     go({p: 'liveRoom', id: c.id});
   });
@@ -1770,9 +1850,16 @@ function liveRoomView() {
   };
   if (!teacher) markAttendance(c.id);
 
-  // يغلق الغرفة فور مغادرة المعلّم من زر Jitsi نفسه، فلا تظهر صفحة ما بعد الاجتماع
-  const finish = async byJitsi => {
+  // يغلق الغرفة فور مغادرة المعلّم من زر Jitsi نفسه، فلا تظهر صفحة ما بعد الاجتماع.
+  // على meet.jit.si قد يُطلق videoConferenceLeft/readyToClose بشكل زائف أثناء الانضمام؛
+  // نتجاهلها حتى ينضم المستخدم فعلياً، أو بعد مهلة سماح قصيرة كشبكة أمان.
+  const finish = async (byJitsi) => {
     if (finished || gen !== liveApiGen) return;
+    if (byJitsi) {
+      const joined = !!c._liveJoinedAt;
+      const elapsed = Date.now() - (c._liveOpenedAt || Date.now());
+      if (!joined && elapsed < 45000) return; // لم ينضم بعد — تجاهل أحداث الإغلاق الزائفة
+    }
     finished = true;
     stopLiveRoomWatch(); // إزالة الإطار قبل أي انتظار شبكي
     if (teacher && byJitsi) {
@@ -1801,6 +1888,8 @@ function liveRoomView() {
       interfaceConfigOverwrite: jitsiIface()
     });
     const load = $('#jitsi-loading'); if (load) load.remove();
+    c._liveOpenedAt = Date.now();
+    liveApi.addEventListener('videoConferenceJoined', () => { c._liveJoinedAt = Date.now(); });
     liveApi.addEventListener('videoConferenceLeft', () => finish(true));
     liveApi.addEventListener('readyToClose', () => finish(true));
     liveApi.addEventListener('errorOccurred', e => {
