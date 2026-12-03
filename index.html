@@ -16,6 +16,9 @@
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#0b1a1d;--card:#13282c;--ink:#e6f1ef;--mute:#8fabad;--line:#26434a;--deep:#07262c;--lag:#3bb5af;--bad:#ef8a75;--good:#5fd1ad}}
 :root[data-theme="dark"]{--bg:#0b1a1d;--card:#13282c;--ink:#e6f1ef;--mute:#8fabad;--line:#26434a;--deep:#07262c;--lag:#3bb5af;--bad:#ef8a75;--good:#5fd1ad}
+:root{--tj-ham:#7c8c8c;--tj-laam:#7c8c8c;--tj-silent:#9aa6a6;--tj-madd-normal:#1d6fd0;--tj-madd-permissible:#0e8f86;--tj-madd-obligatory:#c27604;--tj-madd-necessary:#b42318;--tj-qalaqah:#7c3aed;--tj-ghunnah:#15803d;--tj-ikhafa:#c2410c;--tj-ikhafa-shafawi:#ea580c;--tj-idgham-ghunnah:#0369a1;--tj-idgham:#1e40af;--tj-idgham-shafawi:#0f766e;--tj-idgham-mutajanisayn:#6d28d9;--tj-idgham-mutaqaribayn:#8b5cf6;--tj-iqlab:#be123c}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--tj-ham:#a8bdbd;--tj-laam:#a8bdbd;--tj-silent:#8aa0a0;--tj-madd-normal:#7fb7ff;--tj-madd-permissible:#5fd6cb;--tj-madd-obligatory:#ffc36b;--tj-madd-necessary:#ff8f86;--tj-qalaqah:#c4a5ff;--tj-ghunnah:#7ee2a8;--tj-ikhafa:#ffb07a;--tj-ikhafa-shafawi:#ffc19a;--tj-idgham-ghunnah:#7cc7f5;--tj-idgham:#9db8ff;--tj-idgham-shafawi:#5fd6c2;--tj-idgham-mutajanisayn:#c9b3ff;--tj-idgham-mutaqaribayn:#d8c8ff;--tj-iqlab:#ff9fb0}}
+:root[data-theme="dark"]{--tj-ham:#a8bdbd;--tj-laam:#a8bdbd;--tj-silent:#8aa0a0;--tj-madd-normal:#7fb7ff;--tj-madd-permissible:#5fd6cb;--tj-madd-obligatory:#ffc36b;--tj-madd-necessary:#ff8f86;--tj-qalaqah:#c4a5ff;--tj-ghunnah:#7ee2a8;--tj-ikhafa:#ffb07a;--tj-ikhafa-shafawi:#ffc19a;--tj-idgham-ghunnah:#7cc7f5;--tj-idgham:#9db8ff;--tj-idgham-shafawi:#5fd6c2;--tj-idgham-mutajanisayn:#c9b3ff;--tj-idgham-mutaqaribayn:#d8c8ff;--tj-iqlab:#ff9fb0}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Readex Pro",Tahoma,sans-serif;line-height:1.7}
@@ -98,6 +101,21 @@ th,td{padding:9px 8px;text-align:start;border-bottom:1px solid var(--line);font-
 .qtxt{font-size:1.9rem;line-height:2.6;text-align:justify}.ay.hid{filter:blur(9px);cursor:pointer}
 .qbar select{width:auto}.qbar label{margin:0;display:flex;align-items:center;gap:6px}.qbar input[type=checkbox]{accent-color:var(--lag)}
 .ay-row{display:flex;gap:8px;align-items:flex-start;margin-bottom:2px}.ay-row .ay{flex:1}
+.tajweed-text tajweed{display:inline;font-weight:600}
+.tajweed-text .end{display:inline-block;font-size:.62em;color:var(--mute);vertical-align:middle;padding:0 2px}
+tajweed.ham_wasl{color:var(--tj-ham)}tajweed.laam_shamsiyah{color:var(--tj-laam)}tajweed.slnt{color:var(--tj-silent)}
+tajweed.madda_normal{color:var(--tj-madd-normal)}tajweed.madda_permissible{color:var(--tj-madd-permissible)}
+tajweed.madda_obligatory{color:var(--tj-madd-obligatory)}tajweed.madda_necessary{color:var(--tj-madd-necessary)}
+tajweed.qalaqah{color:var(--tj-qalaqah)}tajweed.ghunnah{color:var(--tj-ghunnah)}
+tajweed.ikhafa{color:var(--tj-ikhafa)}tajweed.ikhafa_shafawi{color:var(--tj-ikhafa-shafawi)}
+tajweed.idgham_ghunnah{color:var(--tj-idgham-ghunnah)}tajweed.idgham_wo_ghunnah{color:var(--tj-idgham)}
+tajweed.idgham_shafawi{color:var(--tj-idgham-shafawi)}tajweed.idgham_mutajanisayn{color:var(--tj-idgham-mutajanisayn)}
+tajweed.idgham_mutaqaribayn{color:var(--tj-idgham-mutaqaribayn)}tajweed.iqlab{color:var(--tj-iqlab)}
+.tajweed-legend{margin-top:10px;border:1px dashed var(--line);border-radius:12px;padding:6px 12px}
+.tajweed-legend summary{cursor:pointer;color:var(--mute);font-size:.85rem}
+.tj-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tj-chip{font-size:.78rem;border:1px solid var(--line);border-radius:999px;padding:1px 9px;background:var(--bg)}
+.tj-chip i{display:inline-block;width:10px;height:10px;border-radius:50%;background:currentColor;margin-inline-end:5px;vertical-align:middle}
 .basm-row{justify-content:center;margin-bottom:8px}
 .btn.mini{padding:2px 9px;min-width:34px;border-radius:999px;font-size:.8rem;line-height:1.6}.btn.mini.on{background:var(--lamp);color:#2b1d00;border-color:var(--lamp)}
 #celebrate{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:60}

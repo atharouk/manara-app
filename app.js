@@ -1072,6 +1072,7 @@ async function boardView() {
 function boardQuranDlg() {
   const surahN = +(safeGet('manara.board.quran.surah') || 1);
   const ayahN = +(safeGet('manara.board.quran.ayah') || 1);
+  let boardTajweedOn = safeGet('manara.board.quran.tajweed') !== '0';
   const s = D.q[surahN - 1] || D.q[0];
   const ay = Math.min(Math.max(ayahN, 1), s.v.length);
   const ayText = s.v[ay - 1] || '';
@@ -1081,25 +1082,48 @@ function boardQuranDlg() {
       <label style="margin:0;flex:1">السورة<select id="bqs">${D.q.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${N(x.id)}. ${E(x.name)}</option>`).join('')}</select></label>
       <label style="margin:0;width:120px">الآية<select id="bqa">${s.v.map((_, i) => `<option value="${i + 1}" ${i + 1 === ay ? 'selected' : ''}>${N(i + 1)}</option>`).join('')}</select></label>
     </div>
+    <label style="display:flex;align-items:center;gap:6px;margin:0 0 8px"><input type="checkbox" id="bqtj" ${boardTajweedOn ? 'checked' : ''}> تلوين أحكام التجويد</label>
     <div class="card ar qtxt" id="bqprev" style="margin:0;line-height:2.1">${E(ayText)} ﴿${N(ay)}﴾</div>
+    <div id="bqlegend">${boardTajweedOn ? tajweedLegend() : ''}</div>
     <div class="row" style="margin-top:14px;flex-wrap:wrap">
       <button class="btn" id="bqadd">إضافة للسبورة</button>
       <button class="btn alt" id="bqgo">فتح صفحة القرآن</button>
       <button class="btn alt" id="bqx">إغلاق</button>
     </div>`;
   d.showModal();
-  const refresh = () => {
+  let bqReq = 0;
+  const refresh = async () => {
     const sn = +$('#bqs').value;
     const ss = D.q[sn - 1];
     const prevA = +($('#bqa').value || 1);
     $('#bqa').innerHTML = ss.v.map((_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(prevA, ss.v.length) ? 'selected' : ''}>${N(i + 1)}</option>`).join('');
     const an = +$('#bqa').value;
-    $('#bqprev').textContent = (ss.v[an - 1] || '') + ' ﴿' + N(an) + '﴾';
+    const prev = $('#bqprev');
+    prev.textContent = (ss.v[an - 1] || '') + ' ﴿' + N(an) + '﴾';
+    prev.classList.remove('tajweed-text');
+    $('#bqlegend').innerHTML = boardTajweedOn ? tajweedLegend() : '';
     safeSet('manara.board.quran.surah', String(sn));
     safeSet('manara.board.quran.ayah', String(an));
+    if (!boardTajweedOn) return;
+    const req = ++bqReq;
+    try {
+      const map = await fetchTajweedSurah(sn);
+      if (req !== bqReq || !d.open) return;
+      const html = map.get(an);
+      if (html) { prev.innerHTML = sanitizeTajweed(html); prev.classList.add('tajweed-text'); }
+    } catch (err) {
+      console.error('Tajweed:', err);
+      if (req === bqReq) toast('تعذّر تحميل تلوين التجويد؛ يُعرض النص العادي.');
+    }
   };
   $('#bqs').onchange = refresh;
   $('#bqa').onchange = refresh;
+  $('#bqtj').onchange = e => {
+    boardTajweedOn = e.target.checked;
+    safeSet('manara.board.quran.tajweed', boardTajweedOn ? '1' : '0');
+    refresh();
+  };
+  refresh();
   $('#bqx').onclick = () => d.close();
   $('#bqgo').onclick = () => { d.close(); go({p: 'quran', n: +$('#bqs').value}); };
   $('#bqadd').onclick = () => {
@@ -2230,6 +2254,68 @@ function trec() {
   app.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => review(+b.dataset.rv, 'review'));
 }
 
+/* ---------- تلوين أحكام التجويد ---------- */
+const TAJWEED_CLASSES = [
+  'ham_wasl', 'laam_shamsiyah', 'slnt', 'madda_normal', 'madda_permissible',
+  'madda_obligatory', 'madda_necessary', 'qalaqah', 'ghunnah', 'ikhafa',
+  'ikhafa_shafawi', 'idgham_ghunnah', 'idgham_wo_ghunnah', 'idgham_shafawi',
+  'idgham_mutajanisayn', 'idgham_mutaqaribayn', 'iqlab'
+];
+const TAJWEED_LABELS = {
+  ham_wasl: 'همزة وصل', laam_shamsiyah: 'لام شمسية', slnt: 'حرف لا يُلفظ',
+  madda_normal: 'مد طبيعي', madda_permissible: 'مد جائز', madda_obligatory: 'مد واجب',
+  madda_necessary: 'مد لازم', qalaqah: 'قلقلة', ghunnah: 'غنّة', ikhafa: 'إخفاء',
+  ikhafa_shafawi: 'إخفاء شفوي', idgham_ghunnah: 'إدغام بغنة', idgham_wo_ghunnah: 'إدغام بغير غنة',
+  idgham_shafawi: 'إدغام شفوي', idgham_mutajanisayn: 'إدغام متجانسين',
+  idgham_mutaqaribayn: 'إدغام متقاربين', iqlab: 'إقلاب'
+};
+const TAJWEED_COLORS = {
+  ham_wasl: '--tj-ham', laam_shamsiyah: '--tj-laam', slnt: '--tj-silent',
+  madda_normal: '--tj-madd-normal', madda_permissible: '--tj-madd-permissible',
+  madda_obligatory: '--tj-madd-obligatory', madda_necessary: '--tj-madd-necessary',
+  qalaqah: '--tj-qalaqah', ghunnah: '--tj-ghunnah', ikhafa: '--tj-ikhafa',
+  ikhafa_shafawi: '--tj-ikhafa-shafawi', idgham_ghunnah: '--tj-idgham-ghunnah',
+  idgham_wo_ghunnah: '--tj-idgham', idgham_shafawi: '--tj-idgham-shafawi',
+  idgham_mutajanisayn: '--tj-idgham-mutajanisayn',
+  idgham_mutaqaribayn: '--tj-idgham-mutaqaribayn', iqlab: '--tj-iqlab'
+};
+let quranTajweedOn = safeGet('manara.tajweed') !== '0';
+let quranDrawToken = 0;
+const tajweedCache = new Map();
+async function fetchTajweedSurah(n) {
+  if (tajweedCache.has(n)) return tajweedCache.get(n);
+  const res = await fetch(`https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?chapter_number=${n}`, {cache: 'force-cache'});
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const j = await res.json();
+  const map = new Map();
+  (j.verses || []).forEach(v => {
+    const [s, a] = String(v.verse_key || '').split(':').map(Number);
+    if (s === n && a) map.set(a, v.text_uthmani_tajweed || '');
+  });
+  tajweedCache.set(n, map);
+  return map;
+}
+function sanitizeTajweed(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
+  const allowed = new Set(TAJWEED_CLASSES);
+  const walk = node => {
+    if (node.nodeType === 3) return E(node.nodeValue || '');
+    if (node.nodeType !== 1) return '';
+    const tag = node.tagName.toLowerCase();
+    const cls = String(node.getAttribute('class') || '').trim();
+    const kids = [...node.childNodes].map(walk).join('');
+    if (tag === 'tajweed' && allowed.has(cls)) return `<tajweed class="${cls}">${kids}</tajweed>`;
+    if (tag === 'span' && cls === 'end') return `<span class="end">${kids}</span>`;
+    return kids;
+  };
+  return [...doc.body.firstChild.childNodes].map(walk).join('');
+}
+function tajweedLegend() {
+  return `<details class="tajweed-legend"><summary>دليل ألوان أحكام التجويد</summary><div class="tj-chips">` +
+    TAJWEED_CLASSES.map(c => `<span class="tj-chip" style="color:var(${TAJWEED_COLORS[c]})"><i></i>${E(TAJWEED_LABELS[c])}</span>`).join('') +
+    `</div></details>`;
+}
+
 function quran() {
   let n = Math.min(Math.max(+(view.n || 1) || 1, 1), D.q.length), hide = false;
   let reciter = safeGet('manara.reciter') || 'ar.alafasy';
@@ -2273,7 +2359,22 @@ function quran() {
   };
   audio.onerror = () => { toast('تعذّر تحميل التلاوة. جرّب قارئاً آخر أو تحقق من الاتصال.'); current = null; sync(); };
 
+  function applyTajweed(sn, token) {
+    fetchTajweedSurah(sn).then(map => {
+      if (token !== quranDrawToken || view.p !== 'quran') return;
+      map.forEach((html, a) => {
+        const sp = document.querySelector(`#qt .ay[data-ayah="${a}"]`);
+        if (!sp) return;
+        sp.innerHTML = sanitizeTajweed(html);
+        sp.classList.add('tajweed-text');
+      });
+    }).catch(err => {
+      console.error('Tajweed:', err);
+      if (token === quranDrawToken) toast('تعذّر تحميل تلوين التجويد؛ يُعرض النص العادي.');
+    });
+  }
   function draw() {
+    const token = ++quranDrawToken;
     stop(); // لا يبقى الصوت القديم يعمل بعد تغيير السورة أو إخفاء الآيات
     const s = D.q[n - 1];
     const surRec = !isTeacher() && sid
@@ -2288,12 +2389,14 @@ function quran() {
         <label>القارئ <select id="rc" aria-label="القارئ">${RECITERS.map(([id, name]) => `<option value="${id}" ${id === reciter ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
         <label>السرعة <select id="rt" aria-label="سرعة التلاوة">${[0.75, 1, 1.25, 1.5].map(v => `<option value="${v}" ${v === rate ? 'selected' : ''}>${v}×</option>`).join('')}</select></label>
         <label><input type="checkbox" id="au" ${auto ? 'checked' : ''}> تتابع تلقائي</label>
+        <label><input type="checkbox" id="tj" ${quranTajweedOn ? 'checked' : ''}> تلوين التجويد</label>
         <button class="btn alt" id="plall">▶ تلاوة السورة</button><button class="btn alt" id="stp">■ إيقاف</button>
         ${!isTeacher() && sid ? `<button class="btn" id="rsur">🎙️ تسجيل السورة كاملة</button>${surRec ? `<span class="tag">${RECT[surRec.status] || surRec.status}</span>${surRec.status === 'approved' && !surRec.quiz_passed ? `<button class="btn mini" id="qzs" title="اختبار قصير لتحديد الدرس" aria-label="اختبار قصير لتحديد الدرس">📝 اختبار</button>` : ''}${surRec.status !== 'approved' ? `<button class="btn alt mini" id="drs" title="حذف تسجيل السورة" aria-label="حذف تسجيل السورة">🗑️</button>` : ''}` : ''}` : ''}
         <label style="margin-inline-start:auto"><input type="checkbox" id="hd" ${hide ? 'checked' : ''}> وضع الحفظ: إخفاء الآيات (اضغط على الآية لإظهارها)</label>
       </div>
       <div class="card ar qtxt" id="qt" style="margin-top:12px"></div>
-      <p class="note">نص القرآن: مشروع Tanzil (tanzil.net)، رواية حفص، دون أي تعديل. التلاوة من خدمة التلاوة القرآنية (cdn.islamic.network) بالقارئ المختار، وتحتاج اتصالاً بالإنترنت. للطالب: زر 🎙️ بجانب كل آية، أو «🎙️ تسجيل السورة كاملة» أعلى الصفحة، يرسل التسجيل إلى المعلّم للمراجعة؛ وبعد الاعتماد يُجري اختباراً قصيراً يُحدد الدرس الذي يُضاف لسجل الإنجاز. لم تُراجَع النصوص بعد من مختص.</p>`;
+      <div id="tjlegend">${quranTajweedOn ? tajweedLegend() : ''}</div>
+      <p class="note">نص القرآن: مشروع Tanzil (tanzil.net)، رواية حفص، دون أي تعديل. التلاوة من خدمة التلاوة القرآنية (cdn.islamic.network) بالقارئ المختار، وتحتاج اتصالاً بالإنترنت. تلوين أحكام التجويد يُحمّل من واجهة Quran.com عند تفعيله ويحتاج اتصالاً بالإنترنت. للطالب: زر 🎙️ بجانب كل آية، أو «🎙️ تسجيل السورة كاملة» أعلى الصفحة، يرسل التسجيل إلى المعلّم للمراجعة؛ وبعد الاعتماد يُجري اختباراً قصيراً يُحدد الدرس الذي يُضاف لسجل الإنجاز. لم تُراجَع النصوص بعد من مختص.</p>`;
     const qt = $('#qt');
     if (n !== 1 && n !== 9) {
       const wrap = document.createElement('div'); wrap.className = 'row basm-row';
@@ -2305,6 +2408,7 @@ function quran() {
       const row = document.createElement('div'); row.className = 'ay-row';
       const sp = document.createElement('span');
       sp.className = 'ay' + (hide ? ' hid' : '');
+      sp.dataset.ayah = i + 1;
       sp.textContent = t + ' ﴿' + N(i + 1) + '﴾ ';
       sp.onclick = () => sp.classList.toggle('hid');
       const b = document.createElement('button'); b.className = 'btn alt mini'; b.dataset.akey = 'ay' + i; b.dataset.g = keys[i].g; b.textContent = '▶'; b.title = 'استمع إلى الآية ' + N(i + 1); b.setAttribute('aria-label', 'استمع إلى الآية ' + N(i + 1));
@@ -2341,6 +2445,11 @@ function quran() {
     $('#rc').onchange = e => { reciter = e.target.value; safeSet('manara.reciter', reciter); stop(); };
     $('#rt').onchange = e => { rate = +e.target.value; safeSet('manara.rate', String(rate)); audio.playbackRate = rate; };
     $('#au').onchange = e => { auto = e.target.checked; safeSet('manara.auto', auto ? '1' : '0'); };
+    $('#tj').onchange = e => {
+      quranTajweedOn = e.target.checked;
+      safeSet('manara.tajweed', quranTajweedOn ? '1' : '0');
+      draw();
+    };
     $('#hd').onchange = e => { hide = e.target.checked; draw(); };
     $('#plall').onclick = () => { if (keys[0]) play(keys[0].g, keys[0].key); };
     $('#stp').onclick = stop;
@@ -2349,6 +2458,7 @@ function quran() {
     if ($('#drs')) $('#drs').onclick = () => deleteRecitation(surRec.id);
     wireRedo();
     sync();
+    if (quranTajweedOn) applyTajweed(n, token);
   }
   draw();
 }
